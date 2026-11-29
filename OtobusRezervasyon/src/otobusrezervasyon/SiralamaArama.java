@@ -49,10 +49,10 @@ public void fiyataGoreSirala(SeferListesi liste) {
 	}
 public static void main(String[] args) {
 		SeferListesi liste = new SeferListesi();
-		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000));
-		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200));
-		liste.seferEkle(new Sefer(423, "Ankara", "Izmir", "1/4/2027", "9:15", 1500));
-		liste.seferEkle(new Sefer(424, "Malatya", "İstanbul", "13/3/2027", "07:45", 1800));
+		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000, 46));
+		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200, 27));
+		liste.seferEkle(new Sefer(423, "Ankara", "Izmir", "1/4/2027", "9:15", 1500, 40));
+		liste.seferEkle(new Sefer(424, "Malatya", "İstanbul", "13/3/2027", "07:45", 1800, 30));
 
 		BiletYoneticisi by = new BiletYoneticisi();
 		Yolcu ahmet = new Yolcu("11122233344", "Ahmet", "Yılmaz", "5551234567");

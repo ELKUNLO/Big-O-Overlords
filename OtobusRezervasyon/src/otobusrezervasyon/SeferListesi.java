@@ -35,7 +35,8 @@ public class SeferListesi {
                     + " |Guzergah : " + temp.kalkis + " -> " + temp.varis
                     + " |Tarih : " + temp.tarih
                     + " |Saat : " + temp.saat
-                    + " |Fiyat : " + temp.fiyat + " TL");
+                    + " |Fiyat : " + temp.fiyat + " TL"
+                    + " |Koltuk Sayisi : " + temp.koltuklar.length);
             temp = temp.next;
         }
         System.out.println(" --------------------------\n");

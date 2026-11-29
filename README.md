@@ -24,14 +24,14 @@ Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, şimdili
 | 4 | HASAN Alhusen | [@hasaneng2007](https://github.com/hasaneng2007) | Dosya İşlemleri ve Ana Menü | Dosya okuma/yazma |
 
 ### 1. Öğrenci (Takım Lideri) — Sefer Yönetimi
-- [x] `Sefer` sınıfı (Sefer No, Kalkış, Varış, Tarih, Saat, Bilet Fiyatı)
+- [x] `Sefer` sınıfı (Sefer No, Kalkış, Varış, Tarih, Saat, Bilet Fiyatı, Koltuk Sayısı)
 - [x] Seferleri birbirine bağlayan bağlı liste yapısı (`SeferListesi`)
 - [x] Yeni sefer ekleme ve tüm seferleri listeleme
 - [x] Üzerinde satılmış aktif bilet bulunmayan seferi silme
 
 ### 2. Öğrenci — Koltuk ve Yolcu/Bilet Yönetimi
 - [x] `Yolcu` (Ad, Soyad, TC No, İletişim) ve `Bilet` (Bilet No, Koltuk No, Yolcu) sınıfları
-- [x] Her otobüs için 30 kişilik sabit koltuk dizisinin (`Bilet[] koltuklar`) yönetimi
+- [x] Her otobüsün kendi koltuk sayısı kadar oluşturulan koltuk dizisinin (`Bilet[] koltuklar`) yönetimi
 - [x] Boş koltuğa bilet kesme, iptalde koltuğu boşaltma (`null`), boş/dolu koltukları gösterme (`BiletYoneticisi`)
 
 ### 3. Öğrenci — Sıralama, Arama ve Dokümantasyon
@@ -49,7 +49,7 @@ Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, şimdili
 | İşlev | Veri yapısı | Neden tercih edildi? |
 |---|---|---|
 | Seferleri saklama, ekleme, silme, listeleme | **Tek yönlü bağlı liste** (`SeferListesi`, düğüm: `Sefer`) | Sefer sayısı önceden belli değildir ve sürekli değişir. Bağlı liste ihtiyaç kadar büyür, ortadan sefer silerken dizideki gibi elemanları kaydırmak gerekmez; yalnızca bağlantılar güncellenir. |
-| Bir seferin koltuklarını yönetme | **Sabit boyutlu dizi** (`Bilet[30]`) | Otobüsün kapasitesi sabittir (30 koltuk). Koltuk numarası doğrudan dizi indeksi olarak kullanıldığından bir koltuğa erişmek, dolu/boş kontrolü yapmak ve bilet kesmek O(1) sürer. Boş koltuk `null` ile gösterilir. |
+| Bir seferin koltuklarını yönetme | **Dizi** (`Bilet[koltukSayisi]`) | Her otobüsün koltuk sayısı farklıdır; dizi, sefer oluşturulurken o otobüsün koltuk sayısı kadar açılır. Sefer boyunca kapasite değişmediği için boyutu büyüyüp küçülen bir yapıya gerek yoktur. Koltuk numarası doğrudan dizi indeksi olarak kullanıldığından bir koltuğa erişmek, dolu/boş kontrolü yapmak ve bilet kesmek O(1) sürer (bağlı listede O(n) olurdu). Boş koltuk `null` ile gösterilir. |
 | Seferleri fiyata / kalkış saatine göre sıralama | **Selection Sort** | Sefer sayısı küçük olduğu için O(n²) maliyet sorun yaratmaz. Ek bellek gerektirmez ve derste işlendiği için anlaşılması ve anlatılması kolaydır. |
 | Bilet no / yolcu adına göre arama | **Doğrusal arama** | Bağlı listede indeksle doğrudan erişim olmadığından liste baştan sona gezilir; her seferin koltuk dizisi de aynı şekilde taranır. |
 | Verileri kalıcı saklama | **Metin dosyası** | Bağlı liste ve diziler programın her açılışında dosyadan yeniden oluşturulur; kapanışta dosya baştan yazılır. |
@@ -69,6 +69,7 @@ classDiagram
         +double fiyat
         +Bilet[] koltuklar
         +Sefer next
+        +Sefer(seferNo, kalkis, varis, tarih, saat, fiyat, koltukSayisi)
     }
 
     class SeferListesi {

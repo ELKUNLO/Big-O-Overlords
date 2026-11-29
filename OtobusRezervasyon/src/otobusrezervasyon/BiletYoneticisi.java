@@ -83,8 +83,8 @@ public class BiletYoneticisi {
 	// TEST
 	public static void main(String[] args) {
 		SeferListesi liste = new SeferListesi();
-		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000));
-		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200));
+		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000, 10)); // 10 KOLTUKLU OTOBÜS (0-9)
+		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200, 12)); // 12 KOLTUKLU OTOBÜS (0-11)
 
 		BiletYoneticisi yonetici = new BiletYoneticisi();
 
@@ -98,7 +98,8 @@ public class BiletYoneticisi {
 		yonetici.biletKes(istanbul, new Bilet(5, yolcu1)); // BİLET NO OTOMATİK: B1
 		yonetici.biletKes(bursa, new Bilet(5, yolcu2)); // AYNI KOLTUK NO FARKLI SEFERDE BOŞ OLMALI, BİLET NO: B2
 		yonetici.biletKes(istanbul, new Bilet(5, yolcu2)); // DOLU KOLTUK HATASI BEKLENİYOR
-		yonetici.biletKes(istanbul, new Bilet(30, yolcu2)); // GEÇERSİZ KOLTUK HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, new Bilet(10, yolcu2)); // 421 10 KOLTUKLU (0-9), GEÇERSİZ KOLTUK HATASI BEKLENİYOR
+		yonetici.biletKes(bursa, new Bilet(10, yolcu3)); // AYNI KOLTUK 12 KOLTUKLU 422'DE GEÇERLİ, BİLET KESİLMELİ
 		yonetici.biletKes(liste.seferBul(999), new Bilet(1, yolcu2)); // OLMAYAN SEFER HATASI BEKLENİYOR
 		yonetici.biletKes(istanbul, null); // BOŞ BİLET HATASI BEKLENİYOR
 
@@ -109,7 +110,7 @@ public class BiletYoneticisi {
 		yonetici.koltuklariGoster(istanbul);
 		yonetici.koltuklariGoster(bursa);
 		System.out.println("421 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(istanbul)); // 1 BEKLENİYOR
-		System.out.println("422 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(bursa)); // 3 BEKLENİYOR
+		System.out.println("422 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(bursa)); // 4 BEKLENİYOR
 
 		yonetici.biletIptal(istanbul, 5);
 		yonetici.biletIptal(istanbul, 5); // ZATEN BOŞ HATASI BEKLENİYOR
