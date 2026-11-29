@@ -33,6 +33,9 @@ Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, şimdili
 - [x] `Yolcu` (Ad, Soyad, TC No, İletişim) ve `Bilet` (Bilet No, Koltuk No, Yolcu) sınıfları
 - [x] Her otobüsün kendi koltuk sayısı kadar oluşturulan koltuk dizisinin (`Bilet[] koltuklar`) yönetimi
 - [x] Boş koltuğa bilet kesme, iptalde koltuğu boşaltma (`null`), boş/dolu koltukları gösterme (`BiletYoneticisi`)
+- [x] Güncelleme: yolcu bilgilerini güncelleme (`yolcuGuncelle`, TC No değişmez) ve bileti boş bir koltuğa taşıma (`koltukDegistir`)
+- [x] Kontroller: yolcusu boş bilet kesilemez, aynı TC numaralı yolcu aynı seferde ikinci koltuğu alamaz
+- [x] Yolcu doğrulaması (`Yolcu.hataBul`): TC 11 haneli ve 0 ile başlamaz, ad/soyad sadece harf, telefon 5XXXXXXXXX; hatalı bilgili yolcu koltuğa yazılamaz ve güncellenemez
 
 ### 3. Öğrenci — Sıralama, Arama ve Dokümantasyon
 - [x] Seferleri bilet fiyatına veya kalkış saatine göre sıralama (Selection Sort)
@@ -49,7 +52,7 @@ Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, şimdili
 | İşlev | Veri yapısı | Neden tercih edildi? |
 |---|---|---|
 | Seferleri saklama, ekleme, silme, listeleme | **Tek yönlü bağlı liste** (`SeferListesi`, düğüm: `Sefer`) | Sefer sayısı önceden belli değildir ve sürekli değişir. Bağlı liste ihtiyaç kadar büyür, ortadan sefer silerken dizideki gibi elemanları kaydırmak gerekmez; yalnızca bağlantılar güncellenir. |
-| Bir seferin koltuklarını yönetme | **Dizi** (`Bilet[koltukSayisi]`) | Her otobüsün koltuk sayısı farklıdır; dizi, sefer oluşturulurken o otobüsün koltuk sayısı kadar açılır. Sefer boyunca kapasite değişmediği için boyutu büyüyüp küçülen bir yapıya gerek yoktur. Koltuk numarası doğrudan dizi indeksi olarak kullanıldığından bir koltuğa erişmek, dolu/boş kontrolü yapmak ve bilet kesmek O(1) sürer (bağlı listede O(n) olurdu). Boş koltuk `null` ile gösterilir. |
+| Bir seferin koltuklarını yönetme | **Dizi** (`Bilet[koltukSayisi]`) | Her otobüsün koltuk sayısı farklıdır; dizi, sefer oluşturulurken o otobüsün koltuk sayısı kadar açılır. Sefer boyunca kapasite değişmediği için boyutu büyüyüp küçülen bir yapıya gerek yoktur. Koltuk numarası doğrudan dizi indeksi olarak kullanıldığından bir koltuğa erişmek, dolu/boş kontrolü yapmak, bilet kesmek, iptal etmek, yolcu güncellemek ve bileti başka koltuğa taşımak O(1) sürer (bağlı listede O(n) olurdu). Boş koltuk `null` ile gösterilir. Yalnızca aynı TC'nin seferde ikinci kez bilet almasını engelleyen kontrol, diziyi baştan sona taradığı için O(n)'dir. |
 | Seferleri fiyata / kalkış saatine göre sıralama | **Selection Sort** | Sefer sayısı küçük olduğu için O(n²) maliyet sorun yaratmaz. Ek bellek gerektirmez ve derste işlendiği için anlaşılması ve anlatılması kolaydır. |
 | Bilet no / yolcu adına göre arama | **Doğrusal arama** | Bağlı listede indeksle doğrudan erişim olmadığından liste baştan sona gezilir; her seferin koltuk dizisi de aynı şekilde taranır. |
 | Verileri kalıcı saklama | **Metin dosyası** | Bağlı liste ve diziler programın her açılışında dosyadan yeniden oluşturulur; kapanışta dosya baştan yazılır. |
@@ -90,6 +93,11 @@ classDiagram
         +getTelefon() String
         +getTcNo() String
         +toString() String
+        +dosyaSatiri() String
+        +tcGecerliMi(String tcNo)$ boolean
+        +isimGecerliMi(String isim)$ boolean
+        +telefonGecerliMi(String telefon)$ boolean
+        +hataBul(String tcNo, String ad, String soyad, String telefon)$ String
     }
 
     class Bilet {
@@ -98,12 +106,15 @@ classDiagram
         -Yolcu yolcu
         +getBiletNo() String
         +getKoltukNo() int
+        ~setKoltukNo(int koltukNo) void
         +getYolcu() Yolcu
     }
 
     class BiletYoneticisi {
         +biletKes(Sefer sefer, Bilet bilet) boolean
         +biletIptal(Sefer sefer, int koltukNo) boolean
+        +yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon) boolean
+        +koltukDegistir(Sefer sefer, int eskiKoltukNo, int yeniKoltukNo) boolean
         +koltuklariGoster(Sefer sefer) void
         +doluKoltukSayisi(Sefer sefer) int
     }

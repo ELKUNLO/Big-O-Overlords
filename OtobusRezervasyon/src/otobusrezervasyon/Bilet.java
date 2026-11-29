@@ -41,6 +41,10 @@ public class Bilet {
 		return koltukNo;
 	}
 
+	void setKoltukNo(int koltukNo) { // PUBLIC DEĞİL: KOLTUK NO SADECE DİZİDEKİ YERİ DEĞİŞİNCE DEĞİŞMELİ, BUNU DA SADECE BiletYoneticisi.koltukDegistir YAPAR
+		this.koltukNo = koltukNo;
+	}
+
 	public Yolcu getYolcu() {
 		return yolcu;
 	}
