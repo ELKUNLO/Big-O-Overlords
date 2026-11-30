@@ -1,0 +1,922 @@
+# Big-O-Overlords — Otobüs Sefer ve Bilet Rezervasyon Sistemi
+
+## Proje Tanımı
+
+Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, şimdilik konsol tabanlı bir Java uygulamasıdır. Kullanıcı seferleri listeleyebilir, yeni sefer ekleyip silebilir, seçtiği seferde boş bir koltuğa bilet alabilir veya biletini iptal edebilir. Seferler fiyata ya da kalkış saatine göre sıralanabilir, bilet numarası veya yolcu adına göre arama yapılabilir. Tüm veriler program kapanırken bir metin dosyasına kaydedilir ve program açılırken geri yüklenir.
+
+## Kullanılan Teknolojiler
+
+| Alan | Seçim |
+|---|---|
+| Dil | Java |
+| Arayüz |Şimdilik Konsol (metin tabanlı menü).İlerleyen Süreçte Swing / JavaFX kullanılacaktır.|
+| Veri saklama | Projeye özel uzantılı metin dosyası |
+| IDE | NetBeans, Eclipse |
+| Sürüm kontrolü | Git & GitHub |
+
+## Ekip Üyeleri ve İş Bölümü
+
+| # | Üye | GitHub | Sorumluluk | Veri yapısı / konu |
+|---|---|---|---|---|
+| 1 | Omar (Takım Lideri) | [@ELKUNLO](https://github.com/ELKUNLO) | Sefer Yönetimi | Tek yönlü bağlı liste |
+| 2 | Arda | [@ardaxyz](https://github.com/ardaxyz) | Koltuk ve Yolcu/Bilet Yönetimi | Sabit boyutlu dizi |
+| 3 | Abdullah Seraceddin Akkam | [@seraceddinakkam-max](https://github.com/seraceddinakkam-max) | Sıralama, Arama ve Dokümantasyon | Selection Sort, doğrusal arama |
+| 4 | HASAN Alhusen | [@hasaneng2007](https://github.com/hasaneng2007) | Dosya İşlemleri ve Ana Menü | Dosya okuma/yazma |
+
+### 1. Öğrenci (Takım Lideri) — Sefer Yönetimi
+- [x] `Sefer` sınıfı (Sefer No, Kalkış, Varış, Tarih, Saat, Bilet Fiyatı, Koltuk Sayısı)
+- [x] Seferleri birbirine bağlayan bağlı liste yapısı (`SeferListesi`)
+- [x] Yeni sefer ekleme ve tüm seferleri listeleme
+- [x] Üzerinde satılmış aktif bilet bulunmayan seferi silme
+
+### 2. Öğrenci — Koltuk ve Yolcu/Bilet Yönetimi
+- [x] `Yolcu` (Ad, Soyad, TC No, İletişim) ve `Bilet` (Bilet No, Koltuk No, Yolcu) sınıfları
+- [x] Her otobüsün kendi koltuk sayısı kadar oluşturulan koltuk dizisinin (`Bilet[] koltuklar`) yönetimi
+- [x] Boş koltuğa bilet kesme, iptalde koltuğu boşaltma (`null`), boş/dolu koltukları gösterme (`BiletYoneticisi`)
+- [x] Güncelleme: yolcu bilgilerini güncelleme (`yolcuGuncelle`, TC No değişmez) ve bileti boş bir koltuğa taşıma (`koltukDegistir`)
+- [x] Kontroller: yolcusu boş bilet kesilemez, aynı TC numaralı yolcu aynı seferde ikinci koltuğu alamaz
+- [x] Yolcu doğrulaması (`Yolcu.hataBul`): TC 11 haneli ve 0 ile başlamaz, ad/soyad sadece harf, telefon 5XXXXXXXXX; hatalı bilgili yolcu koltuğa yazılamaz ve güncellenemez
+
+### 3. Öğrenci — Sıralama, Arama ve Dokümantasyon
+- [x] Seferleri bilet fiyatına veya kalkış saatine göre sıralama (Selection Sort)
+- [x] Bilet numarasına veya yolcu adına göre arama, sefer sorgulama
+- [x] README dosyası ve test için örnek sefer/yolcu verileri
+
+### 4. Öğrenci — Dosya İşlemleri ve Ana Menü
+- [x] Program açılırken dosyadaki verileri okuyup bağlı liste ve dizilere yükleme
+- [x] Çıkışta veya "Kaydet" seçildiğinde tüm verileri dosyaya yeniden yazma
+- [x] Konsol ana menüsü (1: Seferleri Listele, 2: Bilet Al, 3: Arama Yap, 4: Kaydet ve Çık, …)
+
+## Temel İşlevler ve Kullanılan Veri Yapıları
+
+| İşlev | Veri yapısı | Neden tercih edildi? |
+|---|---|---|
+| Seferleri saklama, ekleme, silme, listeleme | **Tek yönlü bağlı liste** (`SeferListesi`, düğüm: `Sefer`) | Sefer sayısı önceden belli değildir ve sürekli değişir. Bağlı liste ihtiyaç kadar büyür, ortadan sefer silerken dizideki gibi elemanları kaydırmak gerekmez; yalnızca bağlantılar güncellenir. |
+| Bir seferin koltuklarını yönetme | **Dizi** (`Bilet[koltukSayisi]`) | Her otobüsün koltuk sayısı farklıdır; dizi, sefer oluşturulurken o otobüsün koltuk sayısı kadar açılır. Sefer boyunca kapasite değişmediği için boyutu büyüyüp küçülen bir yapıya gerek yoktur. Koltuk numarası doğrudan dizi indeksi olarak kullanıldığından bir koltuğa erişmek, dolu/boş kontrolü yapmak, bilet kesmek, iptal etmek, yolcu güncellemek ve bileti başka koltuğa taşımak O(1) sürer (bağlı listede O(n) olurdu). Boş koltuk `null` ile gösterilir. Yalnızca aynı TC'nin seferde ikinci kez bilet almasını engelleyen kontrol, diziyi baştan sona taradığı için O(n)'dir. |
+| Seferleri fiyata / kalkış saatine göre sıralama | **Selection Sort** | Sefer sayısı küçük olduğu için O(n²) maliyet sorun yaratmaz. Ek bellek gerektirmez ve derste işlendiği için anlaşılması ve anlatılması kolaydır. |
+| Bilet no / yolcu adına göre arama | **Doğrusal arama** | Bağlı listede indeksle doğrudan erişim olmadığından liste baştan sona gezilir; her seferin koltuk dizisi de aynı şekilde taranır. |
+| Verileri kalıcı saklama | **Metin dosyası** | Bağlı liste ve diziler programın her açılışında dosyadan yeniden oluşturulur; kapanışta dosya baştan yazılır. |
+
+## Sınıf Diyagramı (UML)
+
+```mermaid
+classDiagram
+    direction LR
+
+    class Sefer {
+        +int seferNo
+        +String kalkis
+        +String varis
+        +String tarih
+        +String saat
+        +double fiyat
+        +Bilet[] koltuklar
+        +Sefer next
+        +Sefer(seferNo, kalkis, varis, tarih, saat, fiyat, koltukSayisi)
+    }
+
+    class SeferListesi {
+        +Sefer head
+        +seferEkle(Sefer yeniSefer) void
+        +seferleriGoruntule() void
+        +seferBul(int seferNo) Sefer
+        +seferSil(int seferNo) boolean
+    }
+
+    class Yolcu {
+        -String tcNo
+        -String ad
+        -String soyad
+        -String telefon
+        +getAd() String
+        +getSoyad() String
+        +getTelefon() String
+        +getTcNo() String
+        +toString() String
+        +dosyaSatiri() String
+        +tcGecerliMi(String tcNo)$ boolean
+        +isimGecerliMi(String isim)$ boolean
+        +telefonGecerliMi(String telefon)$ boolean
+        +hataBul(String tcNo, String ad, String soyad, String telefon)$ String
+    }
+
+    class Bilet {
+        -String biletNo
+        -int koltukNo
+        -Yolcu yolcu
+        +getBiletNo() String
+        +getKoltukNo() int
+        ~setKoltukNo(int koltukNo) void
+        +getYolcu() Yolcu
+    }
+
+    class BiletYoneticisi {
+        +biletKes(Sefer sefer, Bilet bilet) boolean
+        +biletIptal(Sefer sefer, int koltukNo) boolean
+        +yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon) boolean
+        +koltukDegistir(Sefer sefer, int eskiKoltukNo, int yeniKoltukNo) boolean
+        +koltuklariGoster(Sefer sefer) void
+        +doluKoltukSayisi(Sefer sefer) int
+    }
+
+    class SiralamaArama {
+        +fiyataGoreSirala(SeferListesi liste) void
+        +saateGoreSirala(SeferListesi liste) void
+        +biletNoIleAra(SeferListesi liste, String biletNo) Bilet
+        +yolcuAdiIleAra(SeferListesi liste, String ad) void
+    }
+
+    class DosyaYoneticisi {
+        +verileriYukle(String dosyaYolu) SeferListesi
+        +verileriKaydet(SeferListesi liste, String dosyaYolu) void
+    }
+
+    class OtobusRezervasyon {
+        +main(String[] args) void
+    }
+
+    SeferListesi --> Sefer
+    Sefer --> Bilet
+    Bilet --> Yolcu
+    BiletYoneticisi ..> Sefer
+    BiletYoneticisi ..> Bilet
+    SiralamaArama ..> SeferListesi
+    DosyaYoneticisi ..> SeferListesi
+    OtobusRezervasyon ..> SeferListesi
+    OtobusRezervasyon ..> BiletYoneticisi
+package otobusrezervasyon;
+
+public class Bilet {
+
+	private static int sayac = 0; // OLUŞTURULAN EN BÜYÜK BİLET NUMARASI. TÜM BİLETLER İÇİN ORTAK (STATİC) OLDUĞU İÇİN AYNI NUMARA İKİ KEZ VERİLMEZ.
+
+	private String biletNo;
+	private int koltukNo;
+	private Yolcu yolcu;
+
+	public Bilet(int koltukNo, Yolcu yolcu) {	//YENİ BİLET İÇİN YAPILANDIRICI. BİLET NUMARASI OTOMATİK VERİLİR (B1, B2, B3...)
+		this("B" + (sayac + 1), koltukNo, yolcu);
+	}
+
+	public Bilet(String biletNo, int koltukNo, Yolcu yolcu) {	//BİLET NUMARASI BELLİ OLAN BİLET İÇİN (ÖRN. DOSYADAN YÜKLERKEN)
+		this.biletNo = biletNo;
+		this.koltukNo = koltukNo;
+		this.yolcu = yolcu;
+		sayacGuncelle(biletNo);
+	}
+
+	private static void sayacGuncelle(String biletNo) { // DOSYADAN B7 GİBİ BİR BİLET YÜKLENİRSE SONRAKİ YENİ BİLET B8 DEN DEVAM ETSİN DİYE SAYACI İLERLETİR
+		if (biletNo == null || !biletNo.startsWith("B")) {
+			return;
+		}
+		try {
+			int numara = Integer.parseInt(biletNo.substring(1));
+			if (numara > sayac) {
+				sayac = numara;
+			}
+		} catch (NumberFormatException e) {
+			// B İLE BAŞLAYIP SAYI İLE DEVAM ETMEYEN NUMARALAR SAYACI ETKİLEMEZ
+		}
+	}
+
+	public String getBiletNo() {
+		return biletNo;
+	}
+
+	public int getKoltukNo() {
+		return koltukNo;
+	}
+
+	void setKoltukNo(int koltukNo) { // PUBLIC DEĞİL: KOLTUK NO SADECE DİZİDEKİ YERİ DEĞİŞİNCE DEĞİŞMELİ, BUNU DA SADECE BiletYoneticisi.koltukDegistir YAPAR
+		this.koltukNo = koltukNo;
+	}
+
+	public Yolcu getYolcu() {
+		return yolcu;
+	}
+
+}
+package otobusrezervasyon;
+
+public class BiletYoneticisi {
+
+	// KOLTUK DİZİSİ HER SEFERİN İÇİNDE (Sefer.koltuklar). METOTLAR HANGİ SEFER ÜZERİNDE ÇALIŞACAKLARINI PARAMETRE OLARAK ALIYOR.
+
+	public boolean biletKes(Sefer sefer, Bilet bilet) { // SEÇİLEN SEFERDEKİ BOŞ KOLTUĞA BİLET KESME / KAYDETME METODU
+		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Sefer bulunamadı!");
+			return false;
+		}
+		if (bilet == null) { // BOŞ (NULL) BİLETİN KOLTUĞA YAZILIP BAŞARILI SAYILMASINI ENGELLEYEN İF BLOĞU
+			System.out.println("Hata: Bilet bilgisi boş!");
+			return false;
+		}
+		if (bilet.getYolcu() == null) { // YOLCUSUZ BİLET KOLTUĞA YAZILIRSA koltuklariGoster VE ARAMALAR NullPointerException VERİR
+			System.out.println("Hata: Biletin yolcu bilgisi boş!");
+			return false;
+		}
+		Yolcu y = bilet.getYolcu();
+		String yolcuHatasi = Yolcu.hataBul(y.getTcNo(), y.getAd(), y.getSoyad(), y.getTelefon()); // HATALI BİLGİLİ YOLCU KOLTUĞA YAZILMASIN
+		if (yolcuHatasi != null) {
+			System.out.println("Hata: Yolcu bilgisi geçersiz! " + yolcuHatasi);
+			return false;
+		}
+		int koltukNo = bilet.getKoltukNo(); // KOLTUK NUMARASI BİLETİN İÇİNDEN ALINIR, BÖYLECE BİLET VE DİZİ İNDEKSİ HEP AYNI KALIR
+		Bilet[] koltuklar = sefer.koltuklar;
+		if (koltukNo < 0 || koltukNo >= koltuklar.length) { // DİZİ SINIRLARI DIŞINDAKİ VEYA 0 DAN KÜÇÜK KOLTUK NUMARASINI DENETLEYEN İF BLOĞU
+			System.out.println("Geçersiz koltuk numarası! (0-" + (koltuklar.length - 1) + " arasında olmalıdır)");
+			return false;
+		}
+		if (koltuklar[koltukNo] != null) { // KOLTUĞUN DOLU OLUP OLMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Bu koltuk zaten dolu!");
+			return false;
+		}
+		String tcNo = bilet.getYolcu().getTcNo();
+		for (int i = 0; i < koltuklar.length; i++) { // AYNI TC İLE AYNI SEFERDE İKİNCİ KOLTUK ALINMASIN DİYE DİZİYİ BAŞTAN SONA TARAR - O(n)
+			if (koltuklar[i] != null && koltuklar[i].getYolcu().getTcNo().equals(tcNo)) {
+				System.out.println("Hata: " + tcNo + " TC numaralı yolcunun bu seferde zaten bileti var! (Koltuk " + i + ", Bilet No: "
+						+ koltuklar[i].getBiletNo() + ")");
+				return false;
+			}
+		}
+		koltuklar[koltukNo] = bilet; // MÜSAİT OLAN KOLTUĞA BİLETİN KESİLME İŞLEMİ
+		System.out.println(sefer.seferNo + " numaralı seferde " + koltukNo + " numaralı koltuğa bilet başarıyla kesildi. (Bilet No: "
+				+ bilet.getBiletNo() + ")");
+		return true;
+	}
+
+	public boolean biletIptal(Sefer sefer, int koltukNo) { // BİLET İPTAL EDİLDİĞİNDE SEÇİLEN SEFERDEKİ KOLTUĞU BOŞALTAN METOD
+		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Sefer bulunamadı!");
+			return false;
+		}
+		Bilet[] koltuklar = sefer.koltuklar;
+		if (koltukNo < 0 || koltukNo >= koltuklar.length) { // DİZİ SINIRLARI DIŞINDAKİ VEYA 0 DAN KÜÇÜK KOLTUK NUMARASINI DENETLEYEN İF BLOĞU
+			System.out.println("Geçersiz koltuk numarası! (0-" + (koltuklar.length - 1) + " arasında olmalıdır)");
+			return false;
+		}
+		if (koltuklar[koltukNo] == null) { // KOLTUĞUN BOŞ OLUP OLMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Bu koltuk zaten boş!");
+			return false;
+		}
+		koltuklar[koltukNo] = null; // KOLTUĞU BOŞALT
+		System.out.println(sefer.seferNo + " numaralı seferde " + koltukNo + " numaralı koltuk iptal edildi ve boşaltıldı.");
+		return true;
+	}
+
+	public boolean yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon) { // DOLU KOLTUKTAKİ YOLCUNUN AD, SOYAD VE TELEFONUNU GÜNCELLER (TC NO DEĞİŞMEZ)
+		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Sefer bulunamadı!");
+			return false;
+		}
+		Bilet[] koltuklar = sefer.koltuklar;
+		if (koltukNo < 0 || koltukNo >= koltuklar.length) { // DİZİ SINIRLARI DIŞINDAKİ VEYA 0 DAN KÜÇÜK KOLTUK NUMARASINI DENETLEYEN İF BLOĞU
+			System.out.println("Geçersiz koltuk numarası! (0-" + (koltuklar.length - 1) + " arasında olmalıdır)");
+			return false;
+		}
+		if (koltuklar[koltukNo] == null) { // BOŞ KOLTUKTA GÜNCELLENECEK YOLCU YOK
+			System.out.println("Hata: Bu koltuk boş, güncellenecek yolcu yok!");
+			return false;
+		}
+		Yolcu yolcu = koltuklar[koltukNo].getYolcu(); // GÜNCELLEME DİZİDEKİ BİLETİN YOLCUSU ÜZERİNDE YAPILIR, O(1)
+		String yolcuHatasi = Yolcu.hataBul(yolcu.getTcNo(), ad, soyad, telefon); // TC AYNI KALIR, YENİ BİLGİLER Yolcu'NUN KURALLARIYLA KONTROL EDİLİR
+		if (yolcuHatasi != null) {
+			System.out.println("Hata: Güncelleme yapılmadı! " + yolcuHatasi);
+			return false;
+		}
+		yolcu.setAd(ad.trim());
+		yolcu.setSoyad(soyad.trim());
+		yolcu.setTelefon(telefon.trim());
+		System.out.println(sefer.seferNo + " numaralı seferde " + koltukNo + " numaralı koltuktaki yolcu güncellendi: " + yolcu);
+		return true;
+	}
+
+	public boolean koltukDegistir(Sefer sefer, int eskiKoltukNo, int yeniKoltukNo) { // BİLETİ AYNI SEFERDEKİ BOŞ BİR KOLTUĞA TAŞIR
+		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Sefer bulunamadı!");
+			return false;
+		}
+		Bilet[] koltuklar = sefer.koltuklar;
+		if (eskiKoltukNo < 0 || eskiKoltukNo >= koltuklar.length || yeniKoltukNo < 0 || yeniKoltukNo >= koltuklar.length) { // İKİ KOLTUK DA DİZİ SINIRLARI İÇİNDE OLMALI
+			System.out.println("Geçersiz koltuk numarası! (0-" + (koltuklar.length - 1) + " arasında olmalıdır)");
+			return false;
+		}
+		if (eskiKoltukNo == yeniKoltukNo) {
+			System.out.println("Hata: Eski ve yeni koltuk aynı!");
+			return false;
+		}
+		if (koltuklar[eskiKoltukNo] == null) { // TAŞINACAK BİLET OLMALI
+			System.out.println("Hata: " + eskiKoltukNo + " numaralı koltuk boş, taşınacak bilet yok!");
+			return false;
+		}
+		if (koltuklar[yeniKoltukNo] != null) { // GİDİLECEK KOLTUK BOŞ OLMALI
+			System.out.println("Hata: " + yeniKoltukNo + " numaralı koltuk dolu!");
+			return false;
+		}
+		Bilet bilet = koltuklar[eskiKoltukNo];
+		koltuklar[yeniKoltukNo] = bilet; // BİLETİ YENİ YERİNE YAZ
+		koltuklar[eskiKoltukNo] = null; // ESKİ KOLTUĞU BOŞALT
+		bilet.setKoltukNo(yeniKoltukNo); // BİLETİN İÇİNDEKİ KOLTUK NO İLE DİZİDEKİ YERİ AYNI KALSIN
+		System.out.println(sefer.seferNo + " numaralı seferde " + bilet.getBiletNo() + " numaralı bilet " + eskiKoltukNo + " numaralı koltuktan "
+				+ yeniKoltukNo + " numaralı koltuğa taşındı.");
+		return true;
+	}
+
+	public void koltuklariGoster(Sefer sefer) { // SEÇİLEN SEFERİN BOŞ/DOLU KOLTUKLARINI GÖSTEREN METODUMUZ
+		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
+			System.out.println("Hata: Sefer bulunamadı!");
+			return;
+		}
+		Bilet[] koltuklar = sefer.koltuklar;
+		System.out.println("--- " + sefer.seferNo + " Numaralı Sefer (" + sefer.kalkis + " -> " + sefer.varis
+				+ ") Koltuk ve Bilet Durumları ---");
+		for (int i = 0; i < koltuklar.length; i++) { // KOLTUKLAR İSİMLİ DİZİYİ BAŞTAN SONA GEZİYOR BOŞ OLUP OLMADIĞINI
+														// KONTROL EDİYOR
+			if (koltuklar[i] == null) {
+				System.out.println("Koltuk " + i + ": [BOŞ]");
+			} else {
+				System.out.println("Koltuk " + i + ": [DOLU] - Yolcu: " + koltuklar[i].getYolcu().getAd() + " "
+						+ koltuklar[i].getYolcu().getSoyad() + " (Bilet No: " + koltuklar[i].getBiletNo() + ")");
+			}
+		}
+	}
+
+	public int doluKoltukSayisi(Sefer sefer) { // SEFERDE SATILMIŞ BİLET SAYISINI DÖNDÜRÜR (AKTİF BİLETİ OLAN SEFER SİLİNMESİN DİYE seferSil İÇİN)
+		if (sefer == null) {
+			return 0;
+		}
+		int sayi = 0;
+		for (int i = 0; i < sefer.koltuklar.length; i++) { // DİZİYİ GEZİP NULL OLMAYAN (DOLU) KOLTUKLARI SAYIYOR
+			if (sefer.koltuklar[i] != null) {
+				sayi++;
+			}
+		}
+		return sayi;
+	}
+
+	// TEST
+	public static void main(String[] args) {
+		SeferListesi liste = new SeferListesi();
+		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000, 10)); // 10 KOLTUKLU OTOBÜS (0-9)
+		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200, 12)); // 12 KOLTUKLU OTOBÜS (0-11)
+
+		BiletYoneticisi yonetici = new BiletYoneticisi();
+
+		Yolcu yolcu1 = new Yolcu("11122233344", "Ahmet", "Yılmaz", "5551234567");
+		Yolcu yolcu2 = new Yolcu("55566677788", "Ayşe", "Demir", "5559876543");
+		Yolcu yolcu3 = new Yolcu("66644499911", "Mehmet", "Kul", "5554592144");
+		Yolcu yolcu4 = new Yolcu("22233344455", "Zeynep", "Kaya", "5321112233");
+
+		Sefer istanbul = liste.seferBul(421);
+		Sefer bursa = liste.seferBul(422);
+
+		System.out.println("===== BİLET KESME =====");
+		yonetici.biletKes(istanbul, new Bilet(5, yolcu1)); // BİLET NO OTOMATİK: B1
+		yonetici.biletKes(bursa, new Bilet(5, yolcu2)); // AYNI KOLTUK NO FARKLI SEFERDE BOŞ OLMALI, BİLET NO: B2
+		yonetici.biletKes(istanbul, new Bilet(5, yolcu2)); // DOLU KOLTUK HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, new Bilet(10, yolcu2)); // 421 10 KOLTUKLU (0-9), GEÇERSİZ KOLTUK HATASI BEKLENİYOR
+		yonetici.biletKes(bursa, new Bilet(10, yolcu3)); // AYNI KOLTUK 12 KOLTUKLU 422'DE GEÇERLİ, BİLET KESİLMELİ
+		yonetici.biletKes(liste.seferBul(999), new Bilet(1, yolcu2)); // OLMAYAN SEFER HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, null); // BOŞ BİLET HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, new Bilet(3, null)); // YOLCUSU BOŞ BİLET HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, new Bilet(3, new Yolcu("123", "Can", "Er", "5551234567"))); // GEÇERSİZ TC HATASI BEKLENİYOR, KOLTUĞA YAZILMAMALI
+		yonetici.biletKes(bursa, new Bilet(11, yolcu2)); // AYŞE 422'DE ZATEN 5. KOLTUKTA, AYNI TC HATASI BEKLENİYOR
+		yonetici.biletKes(istanbul, new Bilet(6, yolcu2)); // AYŞE FARKLI SEFERDE (421) BİLET ALABİLİR, BİLET KESİLMELİ
+
+		Bilet dosyadanGelen = new Bilet("B20", 7, yolcu4); // DOSYADAN YÜKLENMİŞ GİBİ, SONRAKİ YENİ BİLET B21 OLMALI
+		yonetici.biletKes(bursa, dosyadanGelen);
+		yonetici.biletKes(bursa, new Bilet(8, yolcu1));
+
+		yonetici.koltuklariGoster(istanbul);
+		yonetici.koltuklariGoster(bursa);
+		System.out.println("421 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(istanbul)); // 2 BEKLENİYOR
+		System.out.println("422 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(bursa)); // 4 BEKLENİYOR
+
+		System.out.println("===== YOLCU GÜNCELLEME =====");
+		yonetici.yolcuGuncelle(bursa, 5, "Ayşe", "Yıldız", "5551112233"); // SOYAD VE TELEFON DEĞİŞMELİ, TC AYNI KALMALI
+		yonetici.yolcuGuncelle(bursa, 0, "Ali", "Can", "5550000000"); // BOŞ KOLTUK HATASI BEKLENİYOR
+		yonetici.yolcuGuncelle(bursa, 5, "", "Yıldız", "5551112233"); // BOŞ AD HATASI BEKLENİYOR
+		yonetici.yolcuGuncelle(bursa, 5, "Ayşe", "Yıldız", "123"); // GEÇERSİZ TELEFON HATASI BEKLENİYOR, YOLCU DEĞİŞMEMELİ
+		yonetici.yolcuGuncelle(bursa, 12, "Ali", "Can", "5550000000"); // GEÇERSİZ KOLTUK HATASI BEKLENİYOR
+
+		System.out.println("===== YOLCU DOĞRULAMA =====");
+		System.out.println("TC 11122233344: " + Yolcu.tcGecerliMi("11122233344")); // true
+		System.out.println("TC 01122233344 (0 ile başlıyor): " + Yolcu.tcGecerliMi("01122233344")); // false
+		System.out.println("TC 1112223334 (10 hane): " + Yolcu.tcGecerliMi("1112223334")); // false
+		System.out.println("TC 1112223334A (harf var): " + Yolcu.tcGecerliMi("1112223334A")); // false
+		System.out.println("İsim \"Ayşe Nur\": " + Yolcu.isimGecerliMi("Ayşe Nur")); // true (TÜRKÇE HARF VE BOŞLUK OLUR)
+		System.out.println("İsim \"Ali2\": " + Yolcu.isimGecerliMi("Ali2")); // false
+		System.out.println("İsim \"Ali;Veli\": " + Yolcu.isimGecerliMi("Ali;Veli")); // false (';' DOSYA BİÇİMİNİ BOZAR)
+		System.out.println("Telefon 5551234567: " + Yolcu.telefonGecerliMi("5551234567")); // true
+		System.out.println("Telefon 05551234567: " + Yolcu.telefonGecerliMi("05551234567")); // true
+		System.out.println("Telefon 4551234567 (5 ile başlamıyor): " + Yolcu.telefonGecerliMi("4551234567")); // false
+		System.out.println("hataBul (hepsi doğru): " + Yolcu.hataBul("11122233344", "Ahmet", "Yılmaz", "5551234567")); // null
+		System.out.println("hataBul (soyad boş): " + Yolcu.hataBul("11122233344", "Ahmet", " ", "5551234567")); // SOYAD HATASI
+
+		System.out.println("===== KOLTUK DEĞİŞTİRME =====");
+		yonetici.koltukDegistir(bursa, 10, 11); // MEHMET 10'DAN 11'E TAŞINMALI
+		System.out.println("Taşınan biletin içindeki koltuk no: " + bursa.koltuklar[11].getKoltukNo()); // 11 BEKLENİYOR
+		yonetici.koltukDegistir(bursa, 10, 0); // 10 ARTIK BOŞ, TAŞINACAK BİLET YOK HATASI BEKLENİYOR
+		yonetici.koltukDegistir(bursa, 5, 7); // 7 DOLU HATASI BEKLENİYOR
+		yonetici.koltukDegistir(bursa, 5, 12); // GEÇERSİZ KOLTUK HATASI BEKLENİYOR
+		yonetici.koltukDegistir(bursa, 5, 5); // AYNI KOLTUK HATASI BEKLENİYOR
+		yonetici.koltuklariGoster(bursa); // 5 AYŞE YILDIZ, 7 ZEYNEP, 8 AHMET, 11 MEHMET BEKLENİYOR
+
+		System.out.println("===== BİLET İPTAL =====");
+		yonetici.biletIptal(istanbul, 5);
+		yonetici.biletIptal(istanbul, 5); // ZATEN BOŞ HATASI BEKLENİYOR
+		System.out.println("421 dolu koltuk sayısı: " + yonetici.doluKoltukSayisi(istanbul)); // 1 BEKLENİYOR (AYŞE 6. KOLTUKTA)
+
+		System.out.println("Bilet sahibi: " + yolcu1);
+		System.out.println("Bilet sahibi: " + yolcu2);
+		System.out.println("Bilet sahibi: " + yolcu3);
+		System.out.println("Bilet sahibi: " + yolcu4);
+	}
+
+}
+package otobusrezervasyon;
+
+// GEÇİCİ İSKELET: Main.java derlenebilsin diye boş metotlarla eklendi.
+
+public class DosyaYoneticisi {
+
+    public void verileriYukle() {
+        //  program açılırken dosyadaki verileri bağlı listeye ve koltuk dizilerine yükle
+    }
+
+    public void verileriKaydet() {
+        //  veri yapısındaki tüm verileri dosyaya baştan yaz
+    }
+}
+package otobusrezervasyon;
+
+import java.util.Scanner;
+
+public class Main{
+    public static void main(String[] args){
+        Scanner girdi = new Scanner(System.in);
+        DosyaYoneticisi dosyaIslemleri = new DosyaYoneticisi();
+        dosyaIslemleri.verileriYukle();
+
+        boolean devam = true;
+
+        System.out.println("=====================================");
+        System.out.println(" vy-012 otobus sefer ve bilet sistemi ");
+        System.out.println("=====================================");
+
+        while (devam){
+            System.out.println("\n Bir islem sec:");
+            System.out.println("1. seferleri goster");
+            System.out.println("2. bilet islemleri (koltuk ayir / iptal");
+            System.out.println("3. arama");
+            System.out.println("4. kaydet ve cik");
+            System.out.println("secim: ");
+
+            int secim = girdi.nextInt();
+            girdi.nextLine();
+
+            switch(secim){
+                case 1-> System.out.println("---seferler---");
+                case 2-> System.out.println("---bilet islemleri---");
+                case 3-> System.out.println("---arama---");
+                case 4->{
+                    System.out.println("kaydediliyor..");
+                    dosyaIslemleri.verileriKaydet();
+                    System.out.println("kaydedildi.");
+                    devam = false;
+                }
+                default -> System.out.println("yanlis secim, 1 ile 4 arasi gir.");
+            }
+        }
+
+        girdi.close();
+    }
+}package otobusrezervasyon;
+
+public class OtobusRezervasyon {
+
+    public static void main(String[] args) {
+        
+        SeferListesi Liste = new SeferListesi();
+        
+        Liste.seferleriGoruntule();
+        
+        Sefer sefer_1 = new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000, 46);
+        Sefer sefer_2 = new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200, 27);
+        
+        Liste.seferEkle(sefer_1);
+        Liste.seferEkle(sefer_2);
+        
+        System.out.println("-----SILMEDEN ONCE------");
+        Liste.seferleriGoruntule();
+        
+        System.out.println("-----SILME TESTI------");
+        Liste.seferSil(421);
+        
+        Liste.seferSil(99);
+        
+        System.out.println("-----SILDIKTEN SONRA------");
+        Liste.seferleriGoruntule();
+    }
+    
+}
+package otobusrezervasyon;
+
+public class Sefer {
+
+    int seferNo;
+    String kalkis;
+    String varis;
+    String tarih;
+    String saat;
+    double fiyat;
+    
+    Bilet[] koltuklar;   //boyutu otobusun koltuk sayisi kadar, koltuk sayisi = koltuklar.length
+
+    Sefer next;
+
+    public Sefer(int seferNo, String kalkis, String varis, String tarih, String saat, double fiyat, int koltukSayisi){
+        if (koltukSayisi <= 0) {
+            throw new IllegalArgumentException("Koltuk sayisi 0'dan buyuk olmali: " + koltukSayisi);
+        }
+        this.seferNo = seferNo;
+        this.kalkis = kalkis;
+        this.varis = varis;
+        this.tarih = tarih;
+        this.saat = saat;
+        this.fiyat = fiyat;
+
+        this.koltuklar = new Bilet[koltukSayisi];   //her otobusun koltuk sayisi farkli olabilir
+        
+        this.next = null;   
+    }
+}
+package otobusrezervasyon;
+
+public class SeferListesi {
+
+    Sefer head;   //listenin başı (birinci sefere işaret etmek için)
+
+    public SeferListesi() {
+        this.head = null;
+    }
+
+    public void seferEkle(Sefer yeniSefer) {
+
+        if (head == null) {
+            head = yeniSefer;
+        } else {
+            Sefer temp = head;
+            while (temp.next != null) {
+                temp = temp.next;
+            }
+            temp.next = yeniSefer;
+        }
+
+    }
+
+    public void seferleriGoruntule() {
+        if (head == null) {
+            System.out.println("sefer bulunmamaktadr");
+            return;
+        }
+
+        Sefer temp = head;
+        System.out.println("\n --- MEVCUT SEFERLER ---");
+        while (temp != null) {
+            System.out.println("Sefer No : " + temp.seferNo
+                    + " |Guzergah : " + temp.kalkis + " -> " + temp.varis
+                    + " |Tarih : " + temp.tarih
+                    + " |Saat : " + temp.saat
+                    + " |Fiyat : " + temp.fiyat + " TL"
+                    + " |Koltuk Sayisi : " + temp.koltuklar.length);
+            temp = temp.next;
+        }
+        System.out.println(" --------------------------\n");
+    }
+
+    public Sefer seferBul(int seferNo) {   //sefer numarasina gore listeyi bastan sona gezer, bulamazsa null doner
+        Sefer temp = head;
+        while (temp != null) {
+            if (temp.seferNo == seferNo) {
+                return temp;
+            }
+            temp = temp.next;
+        }
+        return null;
+    }
+
+    public boolean seferSil(int seferNo) {
+        if (head == null) {
+            System.out.println("Hata... : sefer listesi bos, silinecek sefer yok");
+            return false;
+        }
+
+        BiletYoneticisi by = new BiletYoneticisi();
+
+        if (head.seferNo == seferNo) {
+            if (by.doluKoltukSayisi(head) > 0) {
+                System.out.println("Hata: " + seferNo + " numarali seferde satilmis biletler var, silinmez");
+                return false;
+            }
+            head = head.next;
+            System.out.println(seferNo + " numarali sefer basariyla silindi");
+            return true;
+        }
+
+        Sefer temp = head;
+        while (temp.next != null && temp.next.seferNo != seferNo) {
+            temp = temp.next;
+        }
+        
+        if(temp.next == null){
+            System.out.println("Hata : " + seferNo + " numarali sefer bulunmadi");
+            return false;
+        }
+        
+        if(by.doluKoltukSayisi(temp.next) > 0){
+            System.out.println("Hata: " + seferNo + "numarali seferde satilmis biletler var, silinmez!");
+            return false;
+        }
+        
+        temp.next = temp.next.next;
+        System.out.println(seferNo + " numarali sefer basariyla silindi");
+        return true;
+    }
+}
+package otobusrezervasyon;
+
+import java.util.Locale;
+
+public class SiralamaArama {
+public void fiyataGoreSirala(SeferListesi liste) {
+		for (Sefer i = liste.head; i != null; i = i.next) {
+			Sefer enKucuk = i;
+			for (Sefer j = i.next; j != null; j = j.next) {
+				if (j.fiyat < enKucuk.fiyat) {
+					enKucuk = j;
+				}
+			}
+			if (enKucuk != i) {
+				takasEt(i, enKucuk);
+			}
+		}
+	}
+
+	public void saateGoreSirala(SeferListesi liste) {
+		for (Sefer i = liste.head; i != null; i = i.next) {
+			Sefer enErken = i;
+			for (Sefer j = i.next; j != null; j = j.next) {
+				if (dakikaya(j.saat) < dakikaya(enErken.saat)) {
+					enErken = j;
+				}
+			}
+			if (enErken != i) {
+				takasEt(i, enErken);
+			}
+		}
+	}
+
+	private int dakikaya(String saat) { // "9:05" GİBİ SAATLER DE DOĞRU SIRALANSIN DİYE SAATİ DAKİKAYA ÇEVİRİR
+		try {
+			String[] parca = saat.split(":");
+			return Integer.parseInt(parca[0].trim()) * 60 + Integer.parseInt(parca[1].trim());
+		} catch (Exception e) {
+			return Integer.MAX_VALUE; // HATALI SAAT YAZILMIŞSA LİSTENİN SONUNA GİDER
+		}
+	}
+
+	private void takasEt(Sefer a, Sefer b) { // İKİ DÜĞÜMÜN VERİLERİNİ DEĞİŞTİRİR, next REFERANSLARINA DOKUNMAZ
+		int seferNo = a.seferNo;		a.seferNo = b.seferNo;		b.seferNo = seferNo;
+		String kalkis = a.kalkis;		a.kalkis = b.kalkis;		b.kalkis = kalkis;
+		String varis = a.varis;			a.varis = b.varis;			b.varis = varis;
+		String tarih = a.tarih;			a.tarih = b.tarih;			b.tarih = tarih;
+		String saat = a.saat;			a.saat = b.saat;			b.saat = saat;
+		double fiyat = a.fiyat;			a.fiyat = b.fiyat;			b.fiyat = fiyat;
+		Bilet[] koltuklar = a.koltuklar; a.koltuklar = b.koltuklar;	b.koltuklar = koltuklar;
+	}
+
+	// ---------------- ARAMA (DOĞRUSAL ARAMA) ----------------
+	// BAĞLI LİSTEDE İNDEKSLE DOĞRUDAN ERİŞİM OLMADIĞI İÇİN SEFERLER BAŞTAN SONA GEZİLİR
+	// HER SEFERİN KOLTUK DİZİSİ DE TEK TEK TARANIR
+
+	public Bilet biletNoIleAra(SeferListesi liste, String biletNo) { // BULURSA BİLETİ, BULAMAZSA null DÖNDÜRÜR
+		if (biletNo == null || biletNo.trim().isEmpty()) {
+			System.out.println("Hata: Aranacak bilet numarası boş!");
+			return null;
+		}
+		for (Sefer s = liste.head; s != null; s = s.next) { //  BAĞLI LİSTEDEKİ SEFERLER
+			for (int k = 0; k < s.koltuklar.length; k++) { //  SEFERİN KOLTUK DİZİSİ
+				Bilet b = s.koltuklar[k];
+				if (b != null && b.getBiletNo().equalsIgnoreCase(biletNo.trim())) { // "b3" İLE "B3" AYNI KABUL EDİLİR
+					System.out.println("Bulundu -> " + biletBilgisi(s, b));
+					return b; // BİLET NUMARASI BENZERSİZ OLDUĞU İÇİN İLK BULUNANDA DURULUR
+				}
+			}
+		}
+		System.out.println(biletNo + " numaralı bilet bulunamadı.");
+		return null;
+	}
+
+	public Bilet[] yolcuAdiIleAra(SeferListesi liste, String aranan) { // AD VEYA SOYADIN İÇİNDE GEÇİYORSA BULUR, BULUNAN BİLETLERİ DİZİ OLARAK DÖNDÜRÜR
+		if (aranan == null || aranan.trim().isEmpty()) {
+			System.out.println("Hata: Aranacak isim boş!");
+			return new Bilet[0];
+		}
+		String arananSade = sadelestir(aranan.trim());
+
+		// AYNI İSİMDE BİRDEN FAZLA YOLCU OLABİLİR. KAÇ SONUÇ OLDUĞU ÖNCEDEN BİLİNMEDİĞİ İÇİN
+		// 1. TURDA SONUÇLAR SAYILIR, 2. TURDA O BOYUTTA DİZİ AÇILIP DOLDURULUR (HAZIR ArrayList KULLANILMADAN)
+		int sayi = 0;
+		for (Sefer s = liste.head; s != null; s = s.next) {
+			for (int k = 0; k < s.koltuklar.length; k++) {
+				if (yolcuEslesiyor(s.koltuklar[k], arananSade)) {
+					sayi++;
+				}
+			}
+		}
+		Bilet[] sonuc = new Bilet[sayi];
+		int i = 0;
+		for (Sefer s = liste.head; s != null; s = s.next) {
+			for (int k = 0; k < s.koltuklar.length; k++) {
+				if (yolcuEslesiyor(s.koltuklar[k], arananSade)) {
+					sonuc[i++] = s.koltuklar[k];
+					System.out.println("Bulundu -> " + biletBilgisi(s, s.koltuklar[k]));
+				}
+			}
+		}
+		if (sayi == 0) {
+			System.out.println("\"" + aranan + "\" adına kayıtlı bilet bulunamadı.");
+		}
+		return sonuc;
+	}
+
+	private boolean yolcuEslesiyor(Bilet b, String arananSade) {
+		if (b == null || b.getYolcu() == null) {
+			return false;
+		}
+		String adSoyad = sadelestir(b.getYolcu().getAd() + " " + b.getYolcu().getSoyad());
+		return adSoyad.contains(arananSade); // 
+	}
+
+	// "AYŞE", "Ayşe", "ayse" GİBİ YAZIMLAR AYNI KABUL EDİLSİN DİYE HARFLERİ KÜÇÜLTÜP TÜRKÇE KARAKTERLERİ SADELEŞTİRİR.
+	// Locale.ROOT: TÜRKÇE BİLGİSAYARDA toLowerCase() "I" HARFİNİ "ı" YAPIYOR, ARAMA BOZULMASIN DİYE DİL KURALI KULLANILMAZ.
+	static String sadelestir(String metin) {
+		return metin.toLowerCase(Locale.ROOT).replace("̇", "").replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+				.replace('ü', 'u').replace('ö', 'o').replace('ç', 'c');
+	}
+
+	private String biletBilgisi(Sefer s, Bilet b) {
+		return "Bilet " + b.getBiletNo() + " | Sefer " + s.seferNo + " (" + s.kalkis + " -> " + s.varis + ", " + s.tarih + " " + s.saat
+				+ ") | Koltuk " + b.getKoltukNo() + " | Yolcu: " + b.getYolcu();
+	}
+
+public static void main(String[] args) {
+		SeferListesi liste = new SeferListesi();
+		liste.seferEkle(new Sefer(421, "Malatya", "Istanbul", "12/3/2027", "14:00", 2000, 46));
+		liste.seferEkle(new Sefer(422, "Malatya", "Bursa", "23/6/2027", "18:30", 2200, 27));
+		liste.seferEkle(new Sefer(423, "Ankara", "Izmir", "1/4/2027", "9:15", 1500, 40));
+		liste.seferEkle(new Sefer(424, "Malatya", "İstanbul", "13/3/2027", "07:45", 1800, 30));
+
+		BiletYoneticisi by = new BiletYoneticisi();
+		Yolcu ahmet = new Yolcu("11122233344", "Ahmet", "Yılmaz", "5551234567");
+		Yolcu ayse = new Yolcu("55566677788", "Ayşe", "Demir", "5559876543");
+		by.biletKes(liste.seferBul(421), new Bilet(5, ahmet)); // B1
+		by.biletKes(liste.seferBul(423), new Bilet(0, ayse)); // B2
+
+		SiralamaArama sa = new SiralamaArama();
+
+		sa.fiyataGoreSirala(liste);
+		liste.seferleriGoruntule(); // 423, 424, 421, 422 BEKLENİYOR
+		sa.saateGoreSirala(liste);
+		liste.seferleriGoruntule(); // 424, 423, 421, 422 BEKLENİYOR
+		System.out.println("423 koltuk 0: " + liste.seferBul(423).koltuklar[0].getYolcu()); // SIRALAMADAN SONRA HÂLÂ AYŞE
+
+		Yolcu ahmet2 = new Yolcu("66644499911", "Ahmet", "Kaya", "5554592144");
+		by.biletKes(liste.seferBul(422), new Bilet(3, ahmet2)); // B3 (AYNI İSİMLİ İKİNCİ YOLCU, ARAMA TESTİ İÇİN)
+
+		System.out.println("\n===== BİLET NO İLE ARAMA =====");
+		sa.biletNoIleAra(liste, "B1"); // 421, KOLTUK 5 BEKLENİYOR
+		sa.biletNoIleAra(liste, "b2"); // BÜYÜK/KÜÇÜK HARF FARK ETMEZ, 423 BEKLENİYOR
+		sa.biletNoIleAra(liste, "B99"); // BULUNAMADI BEKLENİYOR
+		sa.biletNoIleAra(liste, ""); // BOŞ ARAMA HATASI BEKLENİYOR
+
+		System.out.println("\n===== YOLCU ADI İLE ARAMA =====");
+		System.out.println("'ahmet' sonuç sayısı: " + sa.yolcuAdiIleAra(liste, "ahmet").length); // 2 (AHMET YILMAZ VE AHMET KAYA)
+		System.out.println("'ayse' sonuç sayısı: " + sa.yolcuAdiIleAra(liste, "ayse").length); // 1 (TÜRKÇE KARAKTERSİZ YAZIM DA BULUR)
+		System.out.println("'YILMAZ' sonuç sayısı: " + sa.yolcuAdiIleAra(liste, "YILMAZ").length); // 1 (SOYADLA DA BULUR)
+		System.out.println("'Zeynep' sonuç sayısı: " + sa.yolcuAdiIleAra(liste, "Zeynep").length); // 0
+    }
+}package otobusrezervasyon;
+
+public class Yolcu {
+
+	private  final String tcNo;  // TC KİMLİK NUMARASI KİŞİYE AİTDİR DEĞİŞEMEZ O YÜZDEN FİNAL VE SET METODU BULUNMUYOR.
+	private String ad; //KİŞİSEL BİLGİLER PRİVATE SAKLANIR
+	private String soyad;//KİŞİSEL BİLGİLER PRİVATE SAKLANIR
+	private String telefon;//KİŞİSEL BİLGİLER PRİVATE SAKLANIR
+
+	public Yolcu(String tcNo, String ad, String soyad, String telefon) { 	//YAPICI (CONSTRUCTOR).
+		this.tcNo = tcNo;
+		this.ad = ad;
+		this.soyad = soyad;
+		this.telefon = telefon;
+	}
+
+	public String getAd() {
+		return ad;
+	}
+
+	public void setAd(String ad) {
+		this.ad = ad;
+	}
+
+	public String getSoyad() {
+		return soyad;
+	}
+
+	public void setSoyad(String soyad) {
+		this.soyad = soyad;
+	}
+
+	public String getTelefon() {
+		return telefon;
+	}
+
+	public void setTelefon(String telefon) {
+		this.telefon = telefon;
+	}
+
+	public String getTcNo() {
+		return tcNo;
+	}
+
+	@Override
+	public String toString() { // EKRANDA GÖSTERMEK İÇİN OKUNAKLI METİN
+		return ad + " " + soyad + " (TC: " + tcNo + ", Tel: " + telefon + ")";
+	}
+
+	public String dosyaSatiri() { // YOLCU BİLGİLERİNİ DOSYAYA YAZMAK İÇİN ALANLARI ';' İLE AYIRIR: tcNo;ad;soyad;telefon
+		return tcNo + ";" + ad + ";" + soyad + ";" + telefon;
+	}
+
+	// ---------------- DOĞRULAMA ----------------
+	// STATİK METOTLAR: NESNE OLUŞTURMADAN ÖNCE GİRİLEN BİLGİLERİ KONTROL ETMEK İÇİN (MENÜ, GUI, BiletYoneticisi AYNI KURALLARI KULLANIR)
+
+	public static boolean tcGecerliMi(String tcNo) { // 11 HANELİ, SADECE RAKAM, 0 İLE BAŞLAMAZ
+		if (tcNo == null || tcNo.length() != 11 || tcNo.charAt(0) == '0') {
+			return false;
+		}
+		for (int i = 0; i < tcNo.length(); i++) {
+			if (!Character.isDigit(tcNo.charAt(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static boolean isimGecerliMi(String isim) { // BOŞ OLAMAZ, SADECE HARF VE BOŞLUK (TÜRKÇE HARFLER DAHİL, ÖRN. "Ayşe Nur")
+		if (isim == null || isim.trim().isEmpty()) {
+			return false;
+		}
+		for (int i = 0; i < isim.length(); i++) {
+			char c = isim.charAt(i);
+			if (!Character.isLetter(c) && c != ' ') { // RAKAM VE ';' GİBİ İŞARETLER DOSYA BİÇİMİNİ DE BOZACAĞI İÇİN REDDEDİLİR
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static boolean telefonGecerliMi(String telefon) { // 5XXXXXXXXX (10 HANE) VEYA 05XXXXXXXXX (11 HANE)
+		if (telefon == null) {
+			return false;
+		}
+		String numara = telefon.startsWith("0") ? telefon.substring(1) : telefon;
+		if (numara.length() != 10 || numara.charAt(0) != '5') {
+			return false;
+		}
+		for (int i = 0; i < numara.length(); i++) {
+			if (!Character.isDigit(numara.charAt(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static String hataBul(String tcNo, String ad, String soyad, String telefon) { // TÜM ALANLARI KONTROL EDER: HATA YOKSA null, VARSA İLK HATANIN AÇIKLAMASI
+		if (!tcGecerliMi(tcNo)) {
+			return "TC No 11 haneli olmalı, sadece rakam içermeli ve 0 ile başlamamalı.";
+		}
+		if (!isimGecerliMi(ad)) {
+			return "Ad boş olamaz ve sadece harf içermeli.";
+		}
+		if (!isimGecerliMi(soyad)) {
+			return "Soyad boş olamaz ve sadece harf içermeli.";
+		}
+		if (!telefonGecerliMi(telefon)) {
+			return "Telefon 5XXXXXXXXX biçiminde 10 haneli olmalı (başında 0 olabilir).";
+		}
+		return null;
+	}
+}
