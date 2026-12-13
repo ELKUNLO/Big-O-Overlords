@@ -49,4 +49,32 @@ public class Bilet {
 		return yolcu;
 	}
 
+	// ---------------- DOSYA SATIRI ----------------
+	// BİÇİM: biletNo;koltukNo;tcNo;ad;soyad;telefon   (ÖRN. B3;12;11122233344;Ahmet;Yılmaz;5551234567)
+	// DosyaYoneticisi BİLETİ HANGİ SEFERİN ALTINA YAZACAĞINI KENDİSİ BİLİR, BU SATIR SADECE BİLETİN KENDİ BİLGİLERİNİ TAŞIR.
+
+	public String dosyaSatiri() {
+		return biletNo + ";" + koltukNo + ";" + yolcu.dosyaSatiri(); // YOLCU KISMINI Yolcu SINIFI KENDİSİ YAZAR
+	}
+
+	public static Bilet satirdanOlustur(String satir) { // dosyaSatiri() İLE YAZILAN SATIRI GERİ BİLETE ÇEVİRİR. BİÇİM BOZUKSA null
+		if (satir == null) {
+			return null;
+		}
+		String[] p = satir.split(";", 3); // EN FAZLA 3 PARÇA: biletNo, koltukNo VE GERİSİ (YOLCU SATIRI)
+		if (p.length != 3) {
+			return null;
+		}
+		try {
+			int koltukNo = Integer.parseInt(p[1].trim());
+			Yolcu yolcu = Yolcu.satirdanOlustur(p[2]);
+			if (yolcu == null) {
+				return null;
+			}
+			return new Bilet(p[0].trim(), koltukNo, yolcu); // BİLET NO KORUNUR, SAYAÇ İLERİ ALINIR (sayacGuncelle)
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
 }

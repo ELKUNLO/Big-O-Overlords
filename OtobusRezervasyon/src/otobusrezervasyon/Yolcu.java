@@ -51,6 +51,17 @@ public class Yolcu {
 		return tcNo + ";" + ad + ";" + soyad + ";" + telefon;
 	}
 
+	public static Yolcu satirdanOlustur(String satir) { // dosyaSatiri() İLE YAZILAN SATIRI GERİ YOLCU NESNESİNE ÇEVİRİR. BİÇİM BOZUKSA null
+		if (satir == null) {
+			return null;
+		}
+		String[] p = satir.split(";", -1); // -1: SONDAKİ BOŞ ALANLAR DA SAYILSIN
+		if (p.length != 4) {
+			return null;
+		}
+		return new Yolcu(p[0].trim(), p[1].trim(), p[2].trim(), p[3].trim());
+	}
+
 	// ---------------- DOĞRULAMA ----------------
 	// STATİK METOTLAR: NESNE OLUŞTURMADAN ÖNCE GİRİLEN BİLGİLERİ KONTROL ETMEK İÇİN (MENÜ, GUI, BiletYoneticisi AYNI KURALLARI KULLANIR)
 
