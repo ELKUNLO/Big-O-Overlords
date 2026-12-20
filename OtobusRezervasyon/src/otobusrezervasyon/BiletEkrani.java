@@ -1,0 +1,585 @@
+package otobusrezervasyon;
+
+import java.net.URL;
+import java.util.Locale;
+
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
+import javafx.stage.Stage;
+
+// 2. ÖĞRENCİ - BİLET İŞLEMLERİ EKRANI
+// SEÇİLEN SEFERİN KOLTUK DİZİSİ (Sefer.koltuklar) OTOBÜS KROKİSİ OLARAK ÇİZİLİR: HER BUTON BİR DİZİ ELEMANI.
+// BİLET SATMA, İPTAL, YOLCU GÜNCELLEME VE KOLTUK DEĞİŞTİRME BiletYoneticisi METOTLARIYLA DİZİ ÜZERİNDE YAPILIR.
+// KULLANICI KOLTUKLARI 1'DEN BAŞLAYARAK GÖRÜR, DİZİ İNDEKSİ 0'DAN BAŞLAR (ekranNo METODU).
+
+public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
+
+	private static final Locale TR = Locale.forLanguageTag("tr-TR");
+
+	private final VeriMerkezi veri;
+	private final BiletYoneticisi biletYoneticisi;
+
+	// ÜST ŞERİT
+	private final ComboBox<Sefer> cmbSefer = new ComboBox<>();
+	private final ProgressBar pbDoluluk = new ProgressBar(0);
+	private final Label lblDoluluk = new Label();
+	private final Label lblFiyat = new Label();
+
+	// OTOBÜS KROKİSİ
+	private final GridPane koltukIzgarasi = new GridPane();
+	private Button[] koltukButonlari = new Button[0]; // i. BUTON = koltuklar[i]
+	private final Label lblModBilgi = new Label();
+
+	// SAĞ PANEL
+	private final VBox sagPanel = new VBox(14);
+	private final TextField txtTc = alan("11 haneli TC kimlik no");
+	private final TextField txtAd = alan("Ad");
+	private final TextField txtSoyad = alan("Soyad");
+	private final TextField txtTelefon = alan("5XX XXX XX XX");
+	private final TextField txtYeniAd = alan("Ad");
+	private final TextField txtYeniSoyad = alan("Soyad");
+	private final TextField txtYeniTelefon = alan("Telefon");
+	private final Label lblHata = new Label();
+
+	// DURUM. SIRALAMA DÜĞÜMLERİN İÇİNDEKİ VERİLERİ TAKAS ETTİĞİ İÇİN SEFER NUMARASIYLA HATIRLANIR
+	private int seciliSeferNo = -1;
+	private int seciliKoltuk = -1; // DİZİ İNDEKSİ, SEÇİLİ YOKSA -1
+	private boolean degistirmeModu = false; // "KOLTUK DEĞİŞTİR" İÇİN HEDEF KOLTUK BEKLENİYOR
+
+	public BiletEkrani(VeriMerkezi veri) {
+		this.veri = veri;
+		this.biletYoneticisi = veri.getBiletYoneticisi();
+		getStyleClass().add("sayfa");
+		setPadding(new Insets(24));
+
+		lblHata.getStyleClass().add("form-hata");
+		lblHata.setWrapText(true);
+		lblHata.visibleProperty().bind(lblHata.textProperty().isNotEmpty()); // HATA YOKKEN YER KAPLAMASIN
+		lblHata.managedProperty().bind(lblHata.visibleProperty());
+
+		setTop(ustSerit());
+		BorderPane.setMargin(getTop(), new Insets(0, 0, 20, 0));
+		setCenter(otobusKarti());
+		sagPanel.getStyleClass().add("kart");
+		sagPanel.setPadding(new Insets(20));
+		sagPanel.setPrefWidth(370);
+		sagPanel.setMinWidth(340);
+		setRight(sagPanel);
+		BorderPane.setMargin(sagPanel, new Insets(0, 0, 0, 20));
+
+		veri.dinleyiciEkle(this);
+		verilerDegisti();
+	}
+
+	// ---------------- ÜST ŞERİT: SEFER SEÇİMİ ----------------
+
+	private HBox ustSerit() {
+		Label baslik = etiket("Sefer");
+		cmbSefer.setPrefWidth(420);
+		cmbSefer.setCellFactory(l -> new SeferHucresi());
+		cmbSefer.setButtonCell(new SeferHucresi());
+		cmbSefer.setOnAction(e -> {
+			Sefer s = cmbSefer.getValue();
+			if (s != null && s.seferNo != seciliSeferNo) {
+				seciliSeferNo = s.seferNo;
+				seciliKoltuk = -1;
+				degistirmeModu = false;
+				ekraniYenile();
+			}
+		});
+
+		pbDoluluk.setPrefWidth(160);
+		lblDoluluk.getStyleClass().add("kart-alt");
+		lblFiyat.getStyleClass().add("rozet");
+		VBox doluluk = new VBox(4, etiket("Doluluk"), new HBox(10, pbDoluluk, lblDoluluk));
+
+		HBox serit = new HBox(16, new VBox(4, baslik, cmbSefer), bosluk(), doluluk, new VBox(4, etiket("Bilet fiyatı"), lblFiyat));
+		serit.setAlignment(Pos.BOTTOM_LEFT);
+		serit.getStyleClass().add("kart");
+		serit.setPadding(new Insets(16, 20, 16, 20));
+		return serit;
+	}
+
+	private static class SeferHucresi extends ListCell<Sefer> {
+		@Override
+		protected void updateItem(Sefer s, boolean bos) {
+			super.updateItem(s, bos);
+			setText(bos || s == null ? null : s.seferNo + "   ·   " + s.kalkis + " → " + s.varis + "   ·   " + s.ekranTarihi() + "  " + s.saat);
+		}
+	}
+
+	// ---------------- OTOBÜS KROKİSİ ----------------
+
+	private VBox otobusKarti() {
+		Label baslik = new Label("Koltuk Krokisi");
+		baslik.getStyleClass().add("kart-baslik");
+		HBox lejant = new HBox(14, lejantKutusu("koltuk", "Boş"), lejantKutusu("koltuk-dolu", "Dolu"),
+				lejantKutusu("koltuk-secili", "Seçili"));
+		lejant.setAlignment(Pos.CENTER_LEFT);
+		HBox ust = new HBox(12, baslik, bosluk(), lejant);
+		ust.setAlignment(Pos.CENTER_LEFT);
+
+		lblModBilgi.getStyleClass().add("bilgi-seridi");
+		lblModBilgi.setMaxWidth(Double.MAX_VALUE);
+		lblModBilgi.setWrapText(true);
+		lblModBilgi.setMinHeight(Region.USE_PREF_SIZE); // UZUN YAZI "..." İLE KESİLMESİN, ALT SATIRA GEÇSİN
+		lblModBilgi.setVisible(false);
+		lblModBilgi.setManaged(false);
+
+		// OTOBÜSÜN ÖN KISMI: DİREKSİYON VE KAPI
+		StackPane direksiyon = new StackPane(cember(13, 3), cember(4, 2), new Line(-11, 0, 11, 0));
+		Label on = new Label("ÖN");
+		on.getStyleClass().add("otobus-yazi");
+		Label kapi = new Label("KAPI");
+		kapi.getStyleClass().add("otobus-kapi");
+		HBox onKisim = new HBox(10, direksiyon, on, bosluk(), kapi);
+		onKisim.setAlignment(Pos.CENTER_LEFT);
+
+		koltukIzgarasi.setHgap(8);
+		koltukIzgarasi.setVgap(8);
+		koltukIzgarasi.setAlignment(Pos.TOP_CENTER);
+
+		Label arka = new Label("ARKA");
+		arka.getStyleClass().add("otobus-yazi");
+		VBox govde = new VBox(12, onKisim, new Separator(), koltukIzgarasi, arka);
+		govde.setAlignment(Pos.TOP_CENTER);
+		govde.getStyleClass().add("otobus-govde");
+		govde.setPadding(new Insets(18, 22, 18, 22));
+		govde.setMaxWidth(Region.USE_PREF_SIZE);
+
+		StackPane ortala = new StackPane(govde);
+		ortala.setAlignment(Pos.TOP_CENTER);
+		ortala.setPadding(new Insets(6));
+		ScrollPane kaydirma = new ScrollPane(ortala);
+		kaydirma.setFitToWidth(true);
+		kaydirma.getStyleClass().add("seffaf-kaydirma");
+		VBox.setVgrow(kaydirma, Priority.ALWAYS);
+
+		VBox kart = new VBox(14, ust, lblModBilgi, kaydirma);
+		kart.getStyleClass().add("kart");
+		kart.setPadding(new Insets(18));
+		return kart;
+	}
+
+	// KOLTUK DİZİSİNİN UZUNLUĞU KADAR BUTON ÇİZER. HER SIRADA 2 KOLTUK + KORİDOR + 1 KOLTUK (2+1 DÜZEN)
+	private void koltuklariCiz(Sefer s) {
+		koltukIzgarasi.getChildren().clear();
+		koltukButonlari = new Button[s.koltuklar.length];
+		for (int i = 0; i < s.koltuklar.length; i++) {
+			int sira = i / 3;
+			int sutun = i % 3 == 2 ? 3 : i % 3; // 3. KOLTUK KORİDORUN ÖBÜR TARAFINDA
+			Button b = new Button(String.valueOf(ekranNo(i)));
+			b.getStyleClass().add("koltuk");
+			b.setFocusTraversable(false);
+			int indeks = i;
+			b.setOnAction(e -> koltugaTiklandi(indeks));
+			koltukButonlari[i] = b;
+			koltukIzgarasi.add(b, sutun, sira);
+		}
+		Region koridor = new Region();
+		koridor.setPrefWidth(26);
+		koltukIzgarasi.add(koridor, 2, 0);
+	}
+
+	private void koltukRenkleriniGuncelle(Sefer s) {
+		for (int i = 0; i < koltukButonlari.length; i++) {
+			Button b = koltukButonlari[i];
+			Bilet bilet = s.koltuklar[i];
+			b.getStyleClass().removeAll("koltuk-dolu", "koltuk-secili", "koltuk-hedef");
+			if (i == seciliKoltuk) {
+				b.getStyleClass().add("koltuk-secili");
+			} else if (bilet != null) {
+				b.getStyleClass().add("koltuk-dolu");
+			} else if (degistirmeModu) {
+				b.getStyleClass().add("koltuk-hedef"); // TAŞINABİLECEK BOŞ KOLTUKLAR
+			}
+			b.setTooltip(new Tooltip(bilet == null ? "Koltuk " + ekranNo(i) + " — boş"
+					: "Koltuk " + ekranNo(i) + " — " + bilet.getYolcu().getAd() + " " + bilet.getYolcu().getSoyad() + " (" + bilet.getBiletNo() + ")"));
+		}
+	}
+
+	private void koltugaTiklandi(int indeks) {
+		Sefer s = seciliSefer();
+		if (s == null) {
+			return;
+		}
+		if (degistirmeModu) {
+			if (indeks == seciliKoltuk) {
+				degistirmeModu = false; // AYNI KOLTUĞA TIKLAMAK VAZGEÇMEK DEMEK
+			} else if (s.koltuklar[indeks] != null) {
+				veri.durum("Koltuk " + ekranNo(indeks) + " dolu, boş (yeşil çerçeveli) bir koltuk seçin.", true);
+				return;
+			} else {
+				int eski = seciliKoltuk;
+				String biletNo = s.koltuklar[eski].getBiletNo();
+				if (biletYoneticisi.koltukDegistir(s, eski, indeks)) { // DİZİDE O(1) TAŞIMA
+					degistirmeModu = false;
+					seciliKoltuk = indeks;
+					veri.kaydet(biletNo + " numaralı bilet " + ekranNo(eski) + ". koltuktan " + ekranNo(indeks) + ". koltuğa taşındı");
+					return;
+				}
+				veri.durum(temizle(biletYoneticisi.getSonMesaj()), true);
+				return;
+			}
+		} else {
+			seciliKoltuk = indeks;
+		}
+		ekraniYenile();
+	}
+
+	// ---------------- SAĞ PANEL ----------------
+
+	private void sagPaneliDoldur(Sefer s) {
+		sagPanel.getChildren().clear();
+		lblHata.setText("");
+
+		if (s == null) {
+			sagPanel.getChildren().add(bosDurum("Henüz sefer yok", "Önce Seferler ekranından bir sefer ekleyin."));
+			return;
+		}
+		if (seciliKoltuk < 0 || seciliKoltuk >= s.koltuklar.length) {
+			Button ilkBos = new Button("İlk boş koltuğu seç");
+			ilkBos.getStyleClass().add("birincil");
+			ilkBos.setMaxWidth(Double.MAX_VALUE);
+			int bos = biletYoneticisi.ilkBosKoltuk(s);
+			ilkBos.setDisable(bos < 0);
+			ilkBos.setOnAction(e -> {
+				seciliKoltuk = biletYoneticisi.ilkBosKoltuk(s);
+				ekraniYenile();
+			});
+			sagPanel.getChildren().addAll(bosDurum("Koltuk seçin", bos < 0 ? "Bu seferde boş koltuk kalmadı."
+					: "Bilet satmak için boş (yeşil) bir koltuğa, bilet bilgisi için dolu (kırmızı) bir koltuğa tıklayın."), ilkBos);
+			return;
+		}
+
+		Bilet bilet = s.koltuklar[seciliKoltuk];
+		Label baslik = new Label("Koltuk " + ekranNo(seciliKoltuk));
+		baslik.getStyleClass().add("kart-baslik");
+		Label durum = new Label(bilet == null ? "Boş" : "Dolu");
+		durum.getStyleClass().addAll("rozet", bilet == null ? "rozet-yesil" : "rozet-kirmizi");
+		HBox ust = new HBox(10, baslik, durum);
+		ust.setAlignment(Pos.CENTER_LEFT);
+		sagPanel.getChildren().add(ust);
+
+		if (bilet == null) {
+			satisFormu(s);
+		} else {
+			biletDetayi(s, bilet);
+		}
+	}
+
+	private void satisFormu(Sefer s) {
+		Label aciklama = new Label("Yolcu bilgilerini girin. Aynı TC ile bu seferde ikinci bilet alınamaz.");
+		aciklama.getStyleClass().add("kart-alt");
+		aciklama.setWrapText(true);
+
+		Button sat = new Button("Bilet Sat  ·  " + String.format(TR, "%,.2f ₺", s.fiyat));
+		sat.getStyleClass().add("birincil");
+		sat.setMaxWidth(Double.MAX_VALUE);
+		sat.setDefaultButton(true);
+		sat.setOnAction(e -> biletSat(s));
+
+		sagPanel.getChildren().addAll(aciklama, ikili("TC Kimlik No", txtTc, null, null), ikili("Ad", txtAd, "Soyad", txtSoyad),
+				ikili("Telefon", txtTelefon, null, null), lblHata, sat);
+	}
+
+	private void biletSat(Sefer s) {
+		String tc = txtTc.getText().trim();
+		String ad = txtAd.getText().trim();
+		String soyad = txtSoyad.getText().trim();
+		String telefon = txtTelefon.getText().replace(" ", "").trim();
+
+		String hata = Yolcu.hataBul(tc, ad, soyad, telefon); // KURALLAR Yolcu SINIFINDA (PART 1)
+		if (hata != null) {
+			lblHata.setText(hata);
+			return;
+		}
+		// BİLET NUMARASI BOŞA HARCANMASIN DİYE BİLET, KONTROLLER GEÇİLDİKTEN SONRA OLUŞTURULUR
+		Bilet bilet = new Bilet(seciliKoltuk, new Yolcu(tc, ad, soyad, telefon));
+		if (!biletYoneticisi.biletKes(s, bilet)) { // ÖRN. AYNI TC BU SEFERDE VARSA
+			lblHata.setText(temizle(biletYoneticisi.getSonMesaj()));
+			return;
+		}
+		txtTc.clear();
+		txtAd.clear();
+		txtSoyad.clear();
+		txtTelefon.clear();
+		veri.kaydet(bilet.getBiletNo() + " numaralı bilet satıldı: " + ad + " " + soyad + ", koltuk " + ekranNo(seciliKoltuk));
+	}
+
+	private void biletDetayi(Sefer s, Bilet bilet) {
+		Yolcu y = bilet.getYolcu();
+
+		// BİLET KARTI
+		Label lblBilet = new Label("BİLET");
+		lblBilet.getStyleClass().add("bilet-etiket");
+		Label lblNo = new Label(bilet.getBiletNo());
+		lblNo.getStyleClass().add("bilet-no");
+		Label lblGuzergah = new Label(s.kalkis + "  →  " + s.varis);
+		lblGuzergah.getStyleClass().add("bilet-guzergah");
+		GridPane bilgiler = new GridPane();
+		bilgiler.setHgap(14);
+		bilgiler.setVgap(6);
+		bilgiSatiri(bilgiler, 0, "Yolcu", y.getAd() + " " + y.getSoyad());
+		bilgiSatiri(bilgiler, 1, "TC No", y.getTcNo());
+		bilgiSatiri(bilgiler, 2, "Telefon", y.getTelefon());
+		bilgiSatiri(bilgiler, 3, "Tarih / Saat", s.ekranTarihi() + "  " + s.saat);
+		bilgiSatiri(bilgiler, 4, "Sefer / Koltuk", s.seferNo + "  /  " + ekranNo(seciliKoltuk));
+		bilgiSatiri(bilgiler, 5, "Ücret", String.format(TR, "%,.2f ₺", s.fiyat));
+		VBox kart = new VBox(6, new HBox(8, lblBilet, bosluk(), lblNo), lblGuzergah, new Separator(), bilgiler);
+		kart.getStyleClass().add("bilet-karti");
+		kart.setPadding(new Insets(14, 16, 14, 16));
+
+		// YOLCU GÜNCELLEME
+		txtYeniAd.setText(y.getAd());
+		txtYeniSoyad.setText(y.getSoyad());
+		txtYeniTelefon.setText(y.getTelefon());
+		Button guncelle = new Button("Yolcu Bilgilerini Güncelle");
+		guncelle.getStyleClass().add("ikincil");
+		guncelle.setMaxWidth(Double.MAX_VALUE);
+		guncelle.setOnAction(e -> {
+			String ad = txtYeniAd.getText().trim();
+			String soyad = txtYeniSoyad.getText().trim();
+			String telefon = txtYeniTelefon.getText().replace(" ", "").trim();
+			if (biletYoneticisi.yolcuGuncelle(s, seciliKoltuk, ad, soyad, telefon)) { // TC DEĞİŞMEZ, KURALLAR yolcuGuncelle İÇİNDE
+				veri.kaydet(bilet.getBiletNo() + " numaralı biletin yolcu bilgileri güncellendi");
+			} else {
+				lblHata.setText(temizle(biletYoneticisi.getSonMesaj()));
+			}
+		});
+
+		Button degistir = new Button(degistirmeModu ? "Vazgeç" : "Koltuk Değiştir");
+		degistir.getStyleClass().add("ikincil");
+		degistir.setMaxWidth(Double.MAX_VALUE);
+		degistir.setOnAction(e -> {
+			degistirmeModu = !degistirmeModu;
+			ekraniYenile();
+		});
+		Button iptal = new Button("Bileti İptal Et");
+		iptal.getStyleClass().add("tehlike");
+		iptal.setMaxWidth(Double.MAX_VALUE);
+		iptal.setOnAction(e -> {
+			if (onay("Bilet iptal edilsin mi?", bilet.getBiletNo() + " numaralı bilet (" + y.getAd() + " " + y.getSoyad() + ", koltuk "
+					+ ekranNo(seciliKoltuk) + ") iptal edilecek ve koltuk boşaltılacak.")) {
+				int koltuk = seciliKoltuk;
+				if (biletYoneticisi.biletIptal(s, koltuk)) {
+					veri.kaydet(bilet.getBiletNo() + " numaralı bilet iptal edildi, koltuk " + ekranNo(koltuk) + " boşaltıldı");
+				} else {
+					lblHata.setText(temizle(biletYoneticisi.getSonMesaj()));
+				}
+			}
+		});
+		HBox.setHgrow(degistir, Priority.ALWAYS);
+		HBox.setHgrow(iptal, Priority.ALWAYS);
+
+		Label guncelleBaslik = etiket("Yolcu bilgileri (TC değiştirilemez)");
+		sagPanel.getChildren().addAll(kart, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
+				ikili("Telefon", txtYeniTelefon, null, null), guncelle, lblHata, new HBox(10, degistir, iptal));
+	}
+
+	// ---------------- YENİLEME ----------------
+
+	private Sefer seciliSefer() {
+		return seciliSeferNo < 0 ? null : veri.getListe().seferBul(seciliSeferNo);
+	}
+
+	private void ekraniYenile() {
+		Sefer s = seciliSefer();
+		if (s == null) {
+			koltukIzgarasi.getChildren().clear();
+			koltukButonlari = new Button[0];
+			pbDoluluk.setProgress(0);
+			lblDoluluk.setText("");
+			lblFiyat.setText("—");
+			sagPaneliDoldur(null);
+			return;
+		}
+		if (koltukButonlari.length != s.koltuklar.length || koltukIzgarasi.getChildren().isEmpty()) {
+			koltuklariCiz(s);
+		}
+		if (seciliKoltuk >= s.koltuklar.length) {
+			seciliKoltuk = -1; // KOLTUK SAYISI AZALTILMIŞ
+		}
+		if (seciliKoltuk < 0 || s.koltuklar[seciliKoltuk] == null) {
+			degistirmeModu = false; // TAŞINACAK BİLET KALMADI
+		}
+		koltukRenkleriniGuncelle(s);
+
+		double oran = biletYoneticisi.dolulukOrani(s);
+		pbDoluluk.setProgress(oran);
+		pbDoluluk.getStyleClass().removeAll("doluluk-dusuk", "doluluk-orta", "doluluk-yuksek");
+		pbDoluluk.getStyleClass().add(oran >= 0.8 ? "doluluk-yuksek" : oran >= 0.4 ? "doluluk-orta" : "doluluk-dusuk");
+		lblDoluluk.setText(biletYoneticisi.doluKoltukSayisi(s) + " / " + s.koltuklar.length + " dolu  (%" + Math.round(oran * 100) + ")");
+		lblFiyat.setText(String.format(TR, "%,.2f ₺", s.fiyat));
+
+		lblModBilgi.setText("Koltuk değiştirme: bileti taşımak istediğiniz boş koltuğa tıklayın. Vazgeçmek için seçili koltuğa tekrar tıklayın.");
+		lblModBilgi.setVisible(degistirmeModu);
+		lblModBilgi.setManaged(degistirmeModu);
+
+		sagPaneliDoldur(s);
+	}
+
+	@Override
+	public void verilerDegisti() {
+		Sefer[] seferler = veri.getListe().seferleriDiziyeAktar();
+		if (seciliSeferNo < 0 || veri.getListe().seferBul(seciliSeferNo) == null) {
+			seciliSeferNo = seferler.length > 0 ? seferler[0].seferNo : -1; // SEÇİLİ SEFER SİLİNMİŞSE İLKİNE GEÇ
+			seciliKoltuk = -1;
+		}
+		cmbSefer.getItems().setAll(seferler);
+		cmbSefer.setValue(seciliSefer());
+		koltukIzgarasi.getChildren().clear(); // SIRALAMA SONRASI KOLTUK SAYISI AYNI OLSA DA YENİDEN ÇİZ
+		ekraniYenile();
+	}
+
+	@Override
+	public void seferSecildi(Sefer sefer, int koltukNo) { // BAŞKA EKRANDAN GELİNDİ (ÖRN. ARAMA SONUCUNA ÇİFT TIKLAMA)
+		if (sefer == null) {
+			return;
+		}
+		seciliSeferNo = sefer.seferNo;
+		seciliKoltuk = koltukNo;
+		degistirmeModu = false;
+		cmbSefer.setValue(seciliSefer());
+		koltukIzgarasi.getChildren().clear();
+		ekraniYenile();
+	}
+
+	// ---------------- YARDIMCILAR ----------------
+
+	private static int ekranNo(int indeks) { // DİZİ İNDEKSİ 0'DAN, KULLANICININ GÖRDÜĞÜ KOLTUK NO 1'DEN BAŞLAR
+		return indeks + 1;
+	}
+
+	private static String temizle(String mesaj) { // "Hata: ..." ÖN EKİNİ KALDIRIR
+		return mesaj.startsWith("Hata: ") ? mesaj.substring(6) : mesaj;
+	}
+
+	private static TextField alan(String ipucu) {
+		TextField t = new TextField();
+		t.setPromptText(ipucu);
+		return t;
+	}
+
+	private static Label etiket(String metin) {
+		Label l = new Label(metin);
+		l.getStyleClass().add("alan-etiket");
+		return l;
+	}
+
+	private static Region bosluk() {
+		Region r = new Region();
+		HBox.setHgrow(r, Priority.ALWAYS);
+		return r;
+	}
+
+	private static GridPane ikili(String etiket1, Node alan1, String etiket2, Node alan2) { // YAN YANA BİR VEYA İKİ ALAN
+		GridPane g = new GridPane();
+		g.setHgap(10);
+		g.setVgap(4);
+		g.add(etiket(etiket1), 0, 0);
+		g.add(alan1, 0, 1);
+		GridPane.setHgrow(alan1, Priority.ALWAYS);
+		if (alan2 != null) {
+			g.add(etiket(etiket2), 1, 0);
+			g.add(alan2, 1, 1);
+			GridPane.setHgrow(alan2, Priority.ALWAYS);
+		}
+		return g;
+	}
+
+	private static void bilgiSatiri(GridPane g, int satir, String ad, String deger) {
+		Label a = new Label(ad);
+		a.getStyleClass().add("bilet-alan");
+		Label d = new Label(deger);
+		d.getStyleClass().add("bilet-deger");
+		g.add(a, 0, satir);
+		g.add(d, 1, satir);
+	}
+
+	private static VBox bosDurum(String baslik, String metin) {
+		Label b = new Label(baslik);
+		b.getStyleClass().add("kart-baslik");
+		Label m = new Label(metin);
+		m.getStyleClass().add("kart-alt");
+		m.setWrapText(true);
+		VBox v = new VBox(8, b, m);
+		v.getStyleClass().add("bos-durum");
+		return v;
+	}
+
+	private static HBox lejantKutusu(String stil, String metin) {
+		Region kutu = new Region();
+		kutu.getStyleClass().addAll("lejant-kutu", stil);
+		kutu.setPrefSize(16, 16);
+		kutu.setMaxSize(16, 16);
+		Label l = new Label(metin);
+		l.getStyleClass().add("kart-alt");
+		HBox h = new HBox(6, kutu, l);
+		h.setAlignment(Pos.CENTER_LEFT);
+		return h;
+	}
+
+	private static Circle cember(double yaricap, double kalinlik) {
+		Circle c = new Circle(yaricap, Color.TRANSPARENT);
+		c.setStroke(Color.web("#64748b"));
+		c.setStrokeWidth(kalinlik);
+		return c;
+	}
+
+	private boolean onay(String baslik, String metin) {
+		Alert a = new Alert(Alert.AlertType.CONFIRMATION, metin, ButtonType.OK, ButtonType.CANCEL);
+		a.setTitle("Onay");
+		a.setHeaderText(baslik);
+		if (getScene() != null) {
+			a.initOwner(getScene().getWindow());
+			a.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+		}
+		return a.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+	}
+
+	// ---------------- ÖNİZLEME ----------------
+	// ANA PENCERE (4. ÖĞRENCİ) HAZIR OLMADAN BU EKRANI TEK BAŞINA DENEMEK İÇİN: BiletEkrani'NI ÇALIŞTIRIN
+
+	public static void main(String[] args) {
+		Application.launch(Onizleme.class, args);
+	}
+
+	public static class Onizleme extends Application {
+		@Override
+		public void start(Stage sahne) {
+			Scene scene = new Scene(new BiletEkrani(new VeriMerkezi()), 1150, 720);
+			URL css = BiletEkrani.class.getResource("tema.css");
+			if (css != null) {
+				scene.getStylesheets().add(css.toExternalForm());
+			}
+			sahne.setTitle("Bilet Ekranı - önizleme");
+			sahne.setScene(scene);
+			sahne.show();
+		}
+	}
+}
