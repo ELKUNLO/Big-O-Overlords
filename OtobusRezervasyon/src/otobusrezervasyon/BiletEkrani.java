@@ -60,9 +60,11 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 	private final TextField txtAd = alan("Ad");
 	private final TextField txtSoyad = alan("Soyad");
 	private final TextField txtTelefon = alan("5XX XXX XX XX");
+	private final TextField txtEmail = alan("ornek@gmail.com");
 	private final TextField txtYeniAd = alan("Ad");
 	private final TextField txtYeniSoyad = alan("Soyad");
 	private final TextField txtYeniTelefon = alan("Telefon");
+	private final TextField txtYeniEmail = alan("E-posta");
 	private final Label lblHata = new Label();
 
 	// DURUM. SIRALAMA DÜĞÜMLERİN İÇİNDEKİ VERİLERİ TAKAS ETTİĞİ İÇİN SEFER NUMARASIYLA HATIRLANIR
@@ -88,8 +90,14 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		sagPanel.setPadding(new Insets(20));
 		sagPanel.setPrefWidth(370);
 		sagPanel.setMinWidth(340);
-		setRight(sagPanel);
-		BorderPane.setMargin(sagPanel, new Insets(0, 0, 0, 20));
+		ScrollPane sagKaydirma = new ScrollPane(sagPanel); // BİLET KARTI VE FORM UZUN OLDUĞUNDA KÜÇÜK EKRANLARDA AŞAĞI KAYDIRILIR
+		sagKaydirma.setFitToWidth(true);
+		sagKaydirma.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+		sagKaydirma.getStyleClass().add("seffaf-kaydirma");
+		sagKaydirma.setPrefWidth(388);
+		sagKaydirma.setMinWidth(358);
+		setRight(sagKaydirma);
+		BorderPane.setMargin(sagKaydirma, new Insets(0, 0, 0, 20));
 
 		veri.dinleyiciEkle(this);
 		verilerDegisti();
@@ -293,7 +301,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 	}
 
 	private void satisFormu(Sefer s) {
-		Label aciklama = new Label("Yolcu bilgilerini girin. Aynı TC ile bu seferde ikinci bilet alınamaz.");
+		Label aciklama = new Label("Yolcu bilgilerini girin. Bilet ve QR kodu e-posta adresine gönderilir. Aynı TC ile bu seferde ikinci bilet alınamaz.");
 		aciklama.getStyleClass().add("kart-alt");
 		aciklama.setWrapText(true);
 
@@ -304,7 +312,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		sat.setOnAction(e -> biletSat(s));
 
 		sagPanel.getChildren().addAll(aciklama, ikili("TC Kimlik No", txtTc, null, null), ikili("Ad", txtAd, "Soyad", txtSoyad),
-				ikili("Telefon", txtTelefon, null, null), lblHata, sat);
+				ikili("Telefon", txtTelefon, null, null), ikili("E-posta", txtEmail, null, null), lblHata, sat);
 	}
 
 	private void biletSat(Sefer s) {
@@ -312,14 +320,19 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		String ad = txtAd.getText().trim();
 		String soyad = txtSoyad.getText().trim();
 		String telefon = txtTelefon.getText().replace(" ", "").trim();
+		String email = txtEmail.getText().trim();
 
-		String hata = Yolcu.hataBul(tc, ad, soyad, telefon); // KURALLAR Yolcu SINIFINDA (PART 1)
+		if (email.isEmpty()) { // YENİ SATIŞTA E-POSTA ZORUNLU: BİLET VE QR KODU BU ADRESE GÖNDERİLİR
+			lblHata.setText("E-posta boş bırakılamaz: bilet ve QR kodu bu adrese gönderilecek.");
+			return;
+		}
+		String hata = Yolcu.hataBul(tc, ad, soyad, telefon, email); // KURALLAR Yolcu SINIFINDA
 		if (hata != null) {
 			lblHata.setText(hata);
 			return;
 		}
 		// BİLET NUMARASI BOŞA HARCANMASIN DİYE BİLET, KONTROLLER GEÇİLDİKTEN SONRA OLUŞTURULUR
-		Bilet bilet = new Bilet(seciliKoltuk, new Yolcu(tc, ad, soyad, telefon));
+		Bilet bilet = new Bilet(seciliKoltuk, new Yolcu(tc, ad, soyad, telefon, email));
 		if (!biletYoneticisi.biletKes(s, bilet)) { // ÖRN. AYNI TC BU SEFERDE VARSA
 			lblHata.setText(temizle(biletYoneticisi.getSonMesaj()));
 			return;
@@ -328,6 +341,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		txtAd.clear();
 		txtSoyad.clear();
 		txtTelefon.clear();
+		txtEmail.clear();
 		veri.kaydet(bilet.getBiletNo() + " numaralı bilet satıldı: " + ad + " " + soyad + ", koltuk " + ekranNo(seciliKoltuk));
 	}
 
@@ -347,9 +361,10 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		bilgiSatiri(bilgiler, 0, "Yolcu", y.getAd() + " " + y.getSoyad());
 		bilgiSatiri(bilgiler, 1, "TC No", y.getTcNo());
 		bilgiSatiri(bilgiler, 2, "Telefon", y.getTelefon());
-		bilgiSatiri(bilgiler, 3, "Tarih / Saat", s.ekranTarihi() + "  " + s.saat);
-		bilgiSatiri(bilgiler, 4, "Sefer / Koltuk", s.seferNo + "  /  " + ekranNo(seciliKoltuk));
-		bilgiSatiri(bilgiler, 5, "Ücret", String.format(TR, "%,.2f ₺", s.fiyat));
+		bilgiSatiri(bilgiler, 3, "E-posta", y.emailVarMi() ? y.getEmail() : "— (eski kayıt)");
+		bilgiSatiri(bilgiler, 4, "Tarih / Saat", s.ekranTarihi() + "  " + s.saat);
+		bilgiSatiri(bilgiler, 5, "Sefer / Koltuk", s.seferNo + "  /  " + ekranNo(seciliKoltuk));
+		bilgiSatiri(bilgiler, 6, "Ücret", String.format(TR, "%,.2f ₺", s.fiyat));
 		VBox kart = new VBox(6, new HBox(8, lblBilet, bosluk(), lblNo), lblGuzergah, new Separator(), bilgiler);
 		kart.getStyleClass().add("bilet-karti");
 		kart.setPadding(new Insets(14, 16, 14, 16));
@@ -358,6 +373,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		txtYeniAd.setText(y.getAd());
 		txtYeniSoyad.setText(y.getSoyad());
 		txtYeniTelefon.setText(y.getTelefon());
+		txtYeniEmail.setText(y.getEmail());
 		Button guncelle = new Button("Yolcu Bilgilerini Güncelle");
 		guncelle.getStyleClass().add("ikincil");
 		guncelle.setMaxWidth(Double.MAX_VALUE);
@@ -365,7 +381,8 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 			String ad = txtYeniAd.getText().trim();
 			String soyad = txtYeniSoyad.getText().trim();
 			String telefon = txtYeniTelefon.getText().replace(" ", "").trim();
-			if (biletYoneticisi.yolcuGuncelle(s, seciliKoltuk, ad, soyad, telefon)) { // TC DEĞİŞMEZ, KURALLAR yolcuGuncelle İÇİNDE
+			String email = txtYeniEmail.getText().trim();
+			if (biletYoneticisi.yolcuGuncelle(s, seciliKoltuk, ad, soyad, telefon, email)) { // TC DEĞİŞMEZ, KURALLAR yolcuGuncelle İÇİNDE
 				veri.kaydet(bilet.getBiletNo() + " numaralı biletin yolcu bilgileri güncellendi");
 			} else {
 				lblHata.setText(temizle(biletYoneticisi.getSonMesaj()));
@@ -398,7 +415,8 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 
 		Label guncelleBaslik = etiket("Yolcu bilgileri (TC değiştirilemez)");
 		sagPanel.getChildren().addAll(kart, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
-				ikili("Telefon", txtYeniTelefon, null, null), guncelle, lblHata, new HBox(10, degistir, iptal));
+				ikili("Telefon", txtYeniTelefon, null, null), ikili("E-posta", txtYeniEmail, null, null), guncelle, lblHata,
+				new HBox(10, degistir, iptal));
 	}
 
 	// ---------------- YENİLEME ----------------

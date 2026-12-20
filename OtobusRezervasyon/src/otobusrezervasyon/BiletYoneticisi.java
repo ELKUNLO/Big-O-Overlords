@@ -30,7 +30,7 @@ public class BiletYoneticisi {
 			return false;
 		}
 		Yolcu y = bilet.getYolcu();
-		String yolcuHatasi = Yolcu.hataBul(y.getTcNo(), y.getAd(), y.getSoyad(), y.getTelefon()); // HATALI BİLGİLİ YOLCU KOLTUĞA YAZILMASIN
+		String yolcuHatasi = Yolcu.hataBul(y.getTcNo(), y.getAd(), y.getSoyad(), y.getTelefon(), y.getEmail()); // HATALI BİLGİLİ YOLCU KOLTUĞA YAZILMASIN
 		if (yolcuHatasi != null) {
 			mesaj("Hata: Yolcu bilgisi geçersiz! " + yolcuHatasi);
 			return false;
@@ -78,7 +78,14 @@ public class BiletYoneticisi {
 		return true;
 	}
 
-	public boolean yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon) { // DOLU KOLTUKTAKİ YOLCUNUN AD, SOYAD VE TELEFONUNU GÜNCELLER (TC NO DEĞİŞMEZ)
+	public boolean yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon) { // E-POSTA DEĞİŞMEDEN GÜNCELLEME (ESKİ KULLANIM)
+		Bilet bilet = (sefer == null || koltukNo < 0 || koltukNo >= sefer.koltuklar.length) ? null : sefer.koltuklar[koltukNo];
+		String mevcutEmail = (bilet == null) ? "" : bilet.getYolcu().getEmail();
+		return yolcuGuncelle(sefer, koltukNo, ad, soyad, telefon, mevcutEmail);
+	}
+
+	// DOLU KOLTUKTAKİ YOLCUNUN AD, SOYAD, TELEFON VE E-POSTASINI GÜNCELLER (TC NO DEĞİŞMEZ)
+	public boolean yolcuGuncelle(Sefer sefer, int koltukNo, String ad, String soyad, String telefon, String email) {
 		if (sefer == null) { // SEFERİN BULUNUP BULUNMADIĞINI KONTROL EDEN İF BLOĞU
 			mesaj("Hata: Sefer bulunamadı!");
 			return false;
@@ -93,7 +100,7 @@ public class BiletYoneticisi {
 			return false;
 		}
 		Yolcu yolcu = koltuklar[koltukNo].getYolcu(); // GÜNCELLEME DİZİDEKİ BİLETİN YOLCUSU ÜZERİNDE YAPILIR, O(1)
-		String yolcuHatasi = Yolcu.hataBul(yolcu.getTcNo(), ad, soyad, telefon); // TC AYNI KALIR, YENİ BİLGİLER Yolcu'NUN KURALLARIYLA KONTROL EDİLİR
+		String yolcuHatasi = Yolcu.hataBul(yolcu.getTcNo(), ad, soyad, telefon, email); // TC AYNI KALIR, YENİ BİLGİLER Yolcu'NUN KURALLARIYLA KONTROL EDİLİR
 		if (yolcuHatasi != null) {
 			mesaj("Hata: Güncelleme yapılmadı! " + yolcuHatasi);
 			return false;
@@ -101,6 +108,7 @@ public class BiletYoneticisi {
 		yolcu.setAd(ad.trim());
 		yolcu.setSoyad(soyad.trim());
 		yolcu.setTelefon(telefon.trim());
+		yolcu.setEmail(email);
 		mesaj(sefer.seferNo + " numaralı seferde " + (koltukNo + 1) + " numaralı koltuktaki yolcu güncellendi: " + yolcu);
 		return true;
 	}
@@ -277,12 +285,31 @@ public class BiletYoneticisi {
 		System.out.println("===== DOSYA SATIRI =====");
 		Bilet ornek = bursa.koltuklar[5];
 		String satir = ornek.dosyaSatiri();
-		System.out.println("Dosyaya yazılacak satır: " + satir); // B2;5;55566677788;Ayşe;Yıldız;5551112233
+		System.out.println("Dosyaya yazılacak satır: " + satir); // B2;5;55566677788;Ayşe;Yıldız;5551112233; (SONDA BOŞ E-POSTA)
 		Bilet geriOkunan = Bilet.satirdanOlustur(satir);
 		System.out.println("Satırdan geri oluşan: " + geriOkunan.getBiletNo() + ", koltuk " + geriOkunan.getKoltukNo() + ", "
 				+ geriOkunan.getYolcu()); // AYNI BİLGİLER BEKLENİYOR
 		System.out.println("Bozuk satır: " + Bilet.satirdanOlustur("B5;abc;111")); // null BEKLENİYOR
 		System.out.println("Bozuk yolcu satırı: " + Yolcu.satirdanOlustur("111;Ali")); // null BEKLENİYOR
+
+		System.out.println("===== E-POSTA =====");
+		System.out.println("ali.veli@gmail.com: " + Yolcu.emailGecerliMi("ali.veli@gmail.com")); // true
+		System.out.println("ali@ogr.inonu.edu.tr: " + Yolcu.emailGecerliMi("ali@ogr.inonu.edu.tr")); // true
+		System.out.println("aligmail.com (@ yok): " + Yolcu.emailGecerliMi("aligmail.com")); // false
+		System.out.println("ali@gmail (nokta yok): " + Yolcu.emailGecerliMi("ali@gmail")); // false
+		System.out.println("ali@@gmail.com: " + Yolcu.emailGecerliMi("ali@@gmail.com")); // false
+		System.out.println("ali veli@gmail.com (boşluk): " + Yolcu.emailGecerliMi("ali veli@gmail.com")); // false
+		Yolcu yolcu5 = new Yolcu("31231231231", "Elif", "Şahin", "5327654321", "elif.sahin@gmail.com");
+		yonetici.biletKes(istanbul, new Bilet(2, yolcu5)); // E-POSTALI BİLET KESİLMELİ
+		yonetici.biletKes(istanbul, new Bilet(3, new Yolcu("41241241241", "Can", "Er", "5551234567", "can@"))); // GEÇERSİZ E-POSTA HATASI
+		String yeniSatir = istanbul.koltuklar[2].dosyaSatiri();
+		System.out.println("E-postalı satır: " + yeniSatir); // B..;2;31231231231;Elif;Şahin;5327654321;elif.sahin@gmail.com
+		System.out.println("Geri okunan e-posta: " + Bilet.satirdanOlustur(yeniSatir).getYolcu().getEmail()); // elif.sahin@gmail.com
+		System.out.println("Eski biçim (4 alan): " + Yolcu.satirdanOlustur("11122233344;Ahmet;Yılmaz;5551234567")); // E-POSTASIZ OKUNUR
+		yonetici.yolcuGuncelle(istanbul, 2, "Elif", "Şahin", "5327654321", "elif@ornek.com"); // E-POSTA GÜNCELLENMELİ
+		yonetici.yolcuGuncelle(istanbul, 2, "Elif", "Şahin", "5327654321", "yanlis-adres"); // GEÇERSİZ E-POSTA, DEĞİŞMEMELİ
+		yonetici.yolcuGuncelle(istanbul, 2, "Elif", "Kaya", "5327654321"); // ESKİ KULLANIM: E-POSTA KORUNMALI
+		System.out.println("Son hali: " + istanbul.koltuklar[2].getYolcu() + " / kısa ad: " + istanbul.koltuklar[2].getYolcu().kisaAd()); // elif@ornek.com, Elif K.
 
 		System.out.println("Bilet sahibi: " + yolcu1);
 		System.out.println("Bilet sahibi: " + yolcu2);
