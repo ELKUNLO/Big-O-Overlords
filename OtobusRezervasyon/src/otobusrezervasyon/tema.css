@@ -782,3 +782,39 @@
     -fx-background-color: #4f46e5;
     -fx-text-fill: white;
 }
+
+/* ---------------- BİLET DOĞRULAMA, QR VE E-POSTA (2. öğrenci) ---------------- */
+
+.dogrulama-sonuc {
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 14 16 14 16;
+}
+
+.dogrulama-gecerli {
+    -fx-background-color: #dcfce7;
+    -fx-border-color: #86efac;
+}
+
+.dogrulama-gecersiz {
+    -fx-background-color: #fee2e2;
+    -fx-border-color: #fca5a5;
+}
+
+.dogrulama-baslik {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.dogrulama-gecerli .dogrulama-baslik {
+    -fx-text-fill: #15803d;
+}
+
+.dogrulama-gecersiz .dogrulama-baslik {
+    -fx-text-fill: #b91c1c;
+}
+
+.dogrulama-detay {
+    -fx-text-fill: #334155;
+}

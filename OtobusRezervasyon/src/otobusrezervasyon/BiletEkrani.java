@@ -12,6 +12,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ProgressBar;
@@ -125,11 +126,97 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		lblFiyat.getStyleClass().add("rozet");
 		VBox doluluk = new VBox(4, etiket("Doluluk"), new HBox(10, pbDoluluk, lblDoluluk));
 
-		HBox serit = new HBox(16, new VBox(4, baslik, cmbSefer), bosluk(), doluluk, new VBox(4, etiket("Bilet fiyatı"), lblFiyat));
+		Button dogrula = new Button("Bilet Doğrula");
+		dogrula.getStyleClass().add("ikincil");
+		dogrula.setOnAction(e -> dogrulamaPenceresi());
+
+		HBox serit = new HBox(16, new VBox(4, baslik, cmbSefer), dogrula, bosluk(), doluluk, new VBox(4, etiket("Bilet fiyatı"), lblFiyat));
 		serit.setAlignment(Pos.BOTTOM_LEFT);
 		serit.getStyleClass().add("kart");
 		serit.setPadding(new Insets(16, 20, 16, 20));
 		return serit;
+	}
+
+	// ---------------- BİLET DOĞRULAMA PENCERESİ ----------------
+	// MUAVİNİN YAPTIĞI KONTROL: BİLET NO VE KOD GİRİLİR, BiletDogrulama BİLETİ BULUP KODU YENİDEN HESAPLAR
+
+	private void dogrulamaPenceresi() {
+		TextField txtNo = alan("örn. B12");
+		TextField txtKod = alan("örn. 7F3K-21Q9");
+		VBox sonucKutusu = new VBox(6);
+		sonucKutusu.setVisible(false);
+		sonucKutusu.setManaged(false);
+
+		Dialog<Void> pencere = new Dialog<>();
+		Button dogrula = new Button("Doğrula");
+		dogrula.getStyleClass().add("birincil");
+		dogrula.setDefaultButton(true);
+		dogrula.setOnAction(e -> {
+			BiletDogrulama.Sonuc sonuc = BiletDogrulama.dogrula(veri.getListe(), txtNo.getText(), txtKod.getText());
+			dogrulamaSonucunuGoster(sonucKutusu, sonuc, pencere);
+		});
+
+		Label aciklama = new Label("Yolcunun bilet numarasını ve biletindeki doğrulama kodunu girin. Kod biletin güncel bilgilerinden yeniden "
+				+ "hesaplanır; tutmuyorsa bilet sahte veya değiştirilmiş demektir.");
+		aciklama.getStyleClass().add("kart-alt");
+		aciklama.setWrapText(true);
+		VBox icerik = new VBox(14, aciklama, ikili("Bilet No", txtNo, "Doğrulama Kodu", txtKod), dogrula, sonucKutusu);
+		if (!BiletDogrulama.gercekAnahtarVarMi()) {
+			Label uyari = new Label("Not: bilet_ayarlari.properties bulunamadı, geliştirme anahtarı kullanılıyor.");
+			uyari.getStyleClass().add("kart-alt");
+			icerik.getChildren().add(uyari);
+		}
+		icerik.setPrefWidth(480);
+		icerik.setPadding(new Insets(6, 4, 0, 4));
+
+		pencere.setTitle("Bilet Doğrula");
+		pencere.setHeaderText("Bilet Doğrulama");
+		pencere.getDialogPane().setContent(icerik);
+		pencere.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+		if (getScene() != null) {
+			pencere.initOwner(getScene().getWindow());
+			pencere.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+		}
+		pencere.showAndWait();
+	}
+
+	private void dogrulamaSonucunuGoster(VBox kutu, BiletDogrulama.Sonuc sonuc, Dialog<Void> pencere) {
+		kutu.getChildren().clear();
+		kutu.getStyleClass().setAll("dogrulama-sonuc", sonuc.durum == BiletDogrulama.GECERLI ? "dogrulama-gecerli" : "dogrulama-gecersiz");
+		Label baslik = new Label();
+		baslik.getStyleClass().add("dogrulama-baslik");
+		Label detay = new Label();
+		detay.getStyleClass().add("dogrulama-detay");
+		detay.setWrapText(true);
+		kutu.getChildren().addAll(baslik, detay);
+
+		if (sonuc.durum == BiletDogrulama.GECERLI) {
+			Yolcu y = sonuc.bilet.getYolcu();
+			baslik.setText("✓  GEÇERLİ BİLET");
+			detay.setText(sonuc.bilet.getBiletNo() + "  ·  " + y.getAd() + " " + y.getSoyad() + "\n" + sonuc.sefer.kalkis + " → " + sonuc.sefer.varis
+					+ "  ·  " + sonuc.sefer.ekranTarihi() + " " + sonuc.sefer.saat + "  ·  Koltuk " + ekranNo(sonuc.bilet.getKoltukNo()));
+			Button git = new Button("Koltuğa git");
+			git.getStyleClass().add("ikincil");
+			int koltuk = sonuc.bilet.getKoltukNo();
+			Sefer sefer = sonuc.sefer;
+			git.setOnAction(e -> {
+				pencere.close();
+				veri.seferSec(sefer, koltuk);
+			});
+			kutu.getChildren().add(git);
+		} else if (sonuc.durum == BiletDogrulama.KOD_YANLIS) {
+			baslik.setText("✗  KOD TUTMUYOR");
+			detay.setText(sonuc.bilet.getBiletNo() + " numaralı bilet var ama kod bu biletin kodu değil. Bilet sahte olabilir ya da bilgileri "
+					+ "değiştikten sonra (örn. koltuk değişikliği) eski bilet kullanılıyor olabilir.");
+		} else {
+			baslik.setText("✗  BİLET BULUNAMADI");
+			detay.setText("Bu numarada bir bilet yok. Numara yanlış yazılmış ya da bilet iptal edilmiş olabilir.");
+		}
+		kutu.setVisible(true);
+		kutu.setManaged(true);
+		if (pencere.getDialogPane().getScene() != null) {
+			pencere.getDialogPane().getScene().getWindow().sizeToScene(); // SONUÇ KUTUSU SIĞSIN
+		}
 	}
 
 	private static class SeferHucresi extends ListCell<Sefer> {
@@ -365,6 +452,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		bilgiSatiri(bilgiler, 4, "Tarih / Saat", s.ekranTarihi() + "  " + s.saat);
 		bilgiSatiri(bilgiler, 5, "Sefer / Koltuk", s.seferNo + "  /  " + ekranNo(seciliKoltuk));
 		bilgiSatiri(bilgiler, 6, "Ücret", String.format(TR, "%,.2f ₺", s.fiyat));
+		bilgiSatiri(bilgiler, 7, "Doğrulama", BiletDogrulama.kodUret(s, bilet)); // MUAVİN BU KODLA BİLETİ DOĞRULAR
 		VBox kart = new VBox(6, new HBox(8, lblBilet, bosluk(), lblNo), lblGuzergah, new Separator(), bilgiler);
 		kart.getStyleClass().add("bilet-karti");
 		kart.setPadding(new Insets(14, 16, 14, 16));

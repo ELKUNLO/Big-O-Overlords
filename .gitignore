@@ -16,3 +16,7 @@ bin/
 .idea/
 *.iml
 out/
+
+# gizli ayar dosyalari (sifre ve anahtar GitHub a gitmez)
+bilet_ayarlari.properties
+eposta.properties

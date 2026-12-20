@@ -1,0 +1,7 @@
+# BILET AYARLARI - ORNEK DOSYA
+# Bu dosyayi "bilet_ayarlari.properties" adiyla kopyalayin ve degerleri doldurun.
+# bilet_ayarlari.properties .gitignore'dadir, GitHub'a gonderilmez.
+
+# Bilet dogrulama kodlarini ureten gizli anahtar. Uzun ve tahmin edilemez bir metin yazin.
+# Anahtar degisirse daha once uretilen tum dogrulama kodlari gecersiz olur.
+gizli.anahtar=buraya-uzun-ve-gizli-bir-metin-yazin
