@@ -2,11 +2,23 @@ package otobusrezervasyon;
 
 import java.util.Scanner;
 
-// konsol menusu: veriler VeriMerkezi uzerinden dosyadan yuklenir ve kaydedilir
-// (arayuz hazir olunca bu sinif JavaFX penceresini acacak sekilde degistirilecek)
+import javafx.application.Application;
 
-public class Main{
-    public static void main(String[] args){
+// programin giris noktasi.
+// varsayilan olarak JavaFX arayuzunu (Uygulama) acar. "--konsol" parametresiyle eski konsol menusu calisir.
+// Not: Main Application'dan turemedigi icin JavaFX jar'larini sadece classpath'e eklemek yeterli olur
+// (Application'dan tureyen sinif dogrudan calistirilirsa "JavaFX runtime components are missing" hatasi alinir).
+
+public class Main {
+    public static void main(String[] args) {
+        if (args.length > 0 && args[0].equals("--konsol")) {
+            konsolMenusu();
+        } else {
+            Application.launch(Uygulama.class, args);
+        }
+    }
+
+    private static void konsolMenusu() {
         Scanner girdi = new Scanner(System.in);
         VeriMerkezi veri = new VeriMerkezi();   // acilista dosyadaki tum veriler yuklenir
 
@@ -16,7 +28,7 @@ public class Main{
         System.out.println(" vy-012 otobus sefer ve bilet sistemi ");
         System.out.println("=====================================");
 
-        while (devam){
+        while (devam) {
             System.out.println("\n Bir islem sec:");
             System.out.println("1. seferleri goster");
             System.out.println("2. koltuk durumu (sefer no ile)");
@@ -30,7 +42,7 @@ public class Main{
             }
             String secim = girdi.nextLine().trim();   // nextInt yerine: harf girilirse program cokmesin
 
-            switch(secim){
+            switch (secim) {
                 case "1" -> veri.getListe().seferleriGoruntule();
                 case "2" -> {
                     System.out.print("sefer no: ");
