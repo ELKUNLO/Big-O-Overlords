@@ -446,6 +446,54 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		txtTelefon.clear();
 		txtEmail.clear();
 		veri.kaydet(bilet.getBiletNo() + " numaralı bilet satıldı: " + ad + " " + soyad + ", koltuk " + ekranNo(seciliKoltuk));
+
+		// BİLET SATILDIKTAN SONRA E-POSTA GÖNDERİLİR. AYAR YOKSA SATIŞ YİNE GEÇERLİDİR, SADECE BİLGİ VERİLİR
+		if (EpostaGonderici.ayarlardanOlustur() != null) {
+			epostaGonder(s, bilet);
+		} else {
+			veri.durum("Not: e-posta ayarı yok, bilet e-postayla gönderilmedi (" + EpostaGonderici.ayarDurumu() + ")", false);
+		}
+	}
+
+	// BİLETİ ARKA PLANDA E-POSTAYLA GÖNDERİR. SONUÇ SAĞ ÜSTTE BİLDİRİM OLARAK GÖRÜNÜR
+	private void epostaGonder(Sefer s, Bilet bilet) {
+		EpostaGonderici gonderici = EpostaGonderici.ayarlardanOlustur();
+		if (gonderici == null) {
+			veri.durum("E-posta gönderilemedi: " + EpostaGonderici.ayarDurumu(), true);
+			return;
+		}
+		if (!bilet.getYolcu().emailVarMi()) {
+			veri.durum(bilet.getBiletNo() + " numaralı biletin e-posta adresi yok", true);
+			return;
+		}
+		EpostaGonderici.Mesaj mesaj = EpostaGonderici.hazirla(s, bilet); // İÇERİK ŞİMDİ HAZIRLANIR (BİLETİN O ANKİ HALİ)
+		String biletNo = bilet.getBiletNo();
+		veri.durum(biletNo + " numaralı bilet " + mesaj.alici + " adresine gönderiliyor…", false);
+		Thread is = new Thread(() -> { // GÖNDERİM 1-3 SANİYE SÜRER, ARAYÜZ DONMASIN DİYE AYRI İŞ PARÇACIĞINDA
+			try {
+				gonderici.gonder(mesaj);
+				Platform.runLater(() -> veri.durum(biletNo + " numaralı bilet " + mesaj.alici + " adresine gönderildi", false));
+			} catch (Exception ex) {
+				Platform.runLater(() -> veri.durum("E-posta gönderilemedi (" + biletNo + "): " + epostaHatasi(ex), true));
+			}
+		}, "eposta-gonderici");
+		is.setDaemon(true); // PROGRAM KAPANIRKEN GÖNDERİMİ BEKLEMESİN
+		is.start();
+	}
+
+	private static String epostaHatasi(Exception ex) { // KULLANICIYA ANLAŞILIR TÜRKÇE AÇIKLAMA
+		String ad = ex.getClass().getSimpleName();
+		if (ad.equals("AuthenticationFailedException")) {
+			return "kullanıcı adı veya uygulama şifresi yanlış (eposta.properties)";
+		}
+		if (ad.equals("MailConnectException")) {
+			return "mail sunucusuna bağlanılamadı, internet bağlantısını kontrol edin";
+		}
+		if (ad.equals("SendFailedException") || ad.equals("AddressException")) {
+			return "alıcı adresi kabul edilmedi, e-posta adresini kontrol edin";
+		}
+		String mesaj = ex.getMessage() == null ? ad : ex.getMessage().split("\n")[0];
+		return mesaj.length() > 120 ? mesaj.substring(0, 120) + "…" : mesaj;
 	}
 
 	private void biletDetayi(Sefer s, Bilet bilet) {
@@ -508,6 +556,12 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		Button ac = kucukButon("Sayfada Aç");
 		ac.setOnAction(e -> tarayicidaAc(link));
 		HBox qrButonlari = new HBox(8, kopyala, kaydet, ac);
+		Button eposta = new Button(y.emailVarMi() ? "Bileti E-postayla Gönder" : "E-posta adresi yok (aşağıdan ekleyin)");
+		eposta.getStyleClass().add("birincil");
+		eposta.setMaxWidth(Double.MAX_VALUE);
+		eposta.setDisable(!y.emailVarMi());
+		eposta.setOnAction(e -> epostaGonder(s, bilet));
+		VBox biletButonlari = new VBox(8, qrButonlari, eposta);
 
 		// YOLCU GÜNCELLEME
 		txtYeniAd.setText(y.getAd());
@@ -554,7 +608,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		HBox.setHgrow(iptal, Priority.ALWAYS);
 
 		Label guncelleBaslik = etiket("Yolcu bilgileri (TC değiştirilemez)");
-		sagPanel.getChildren().addAll(kart, qrButonlari, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
+		sagPanel.getChildren().addAll(kart, biletButonlari, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
 				ikili("Telefon", txtYeniTelefon, null, null), ikili("E-posta", txtYeniEmail, null, null), guncelle, lblHata,
 				new HBox(10, degistir, iptal));
 	}

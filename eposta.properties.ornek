@@ -1,0 +1,18 @@
+# E-POSTA AYARLARI - ORNEK DOSYA
+# Bu dosyayi "eposta.properties" adiyla kopyalayin ve bilgileri doldurun.
+# eposta.properties .gitignore'dadir, GitHub'a GONDERILMEZ. Sifre kimseyle paylasilmamali.
+# Dosya yoksa program calisir, sadece bilet e-postasi gonderilmez.
+
+# Gmail icin (degistirmeyin):
+smtp.sunucu=smtp.gmail.com
+smtp.port=587
+
+# Biletleri gonderecek Gmail adresi:
+kullanici=bigoturizm.bilet@gmail.com
+
+# Google Hesabi > Guvenlik > Uygulama sifreleri bolumunden alinan 16 haneli sifre
+# (hesabin normal sifresi CALISMAZ; uygulama sifresi icin 2 adimli dogrulama acik olmali):
+sifre=xxxx xxxx xxxx xxxx
+
+# Maillerde gorunecek gonderen adi:
+gonderen.ad=Big-O Turizm
