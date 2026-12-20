@@ -1,15 +1,20 @@
 package otobusrezervasyon;
 
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.util.Locale;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
@@ -20,6 +25,9 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -30,6 +38,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 // 2. ÖĞRENCİ - BİLET İŞLEMLERİ EKRANI
@@ -152,14 +161,20 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		dogrula.getStyleClass().add("birincil");
 		dogrula.setDefaultButton(true);
 		dogrula.setOnAction(e -> {
+			String[] linktekiler = BiletLinki.linktenBiletNoVeKod(txtNo.getText()); // QR'DAN OKUNAN LİNK YAPIŞTIRILDIYSA İÇİNDEN AL
+			if (linktekiler != null) {
+				txtNo.setText(linktekiler[0]);
+				txtKod.setText(linktekiler[1]);
+			}
 			BiletDogrulama.Sonuc sonuc = BiletDogrulama.dogrula(veri.getListe(), txtNo.getText(), txtKod.getText());
 			dogrulamaSonucunuGoster(sonucKutusu, sonuc, pencere);
 		});
 
-		Label aciklama = new Label("Yolcunun bilet numarasını ve biletindeki doğrulama kodunu girin. Kod biletin güncel bilgilerinden yeniden "
-				+ "hesaplanır; tutmuyorsa bilet sahte veya değiştirilmiş demektir.");
+		Label aciklama = new Label("Yolcunun bilet numarasını ve biletindeki doğrulama kodunu girin (QR'dan okunan linki Bilet No alanına "
+				+ "yapıştırmak da olur). Kod biletin güncel bilgilerinden yeniden hesaplanır; tutmuyorsa bilet sahte veya değiştirilmiş demektir.");
 		aciklama.getStyleClass().add("kart-alt");
 		aciklama.setWrapText(true);
+		aciklama.setMinHeight(Region.USE_PREF_SIZE); // UZUN YAZI "..." İLE KESİLMESİN
 		VBox icerik = new VBox(14, aciklama, ikili("Bilet No", txtNo, "Doğrulama Kodu", txtKod), dogrula, sonucKutusu);
 		if (!BiletDogrulama.gercekAnahtarVarMi()) {
 			Label uyari = new Label("Not: bilet_ayarlari.properties bulunamadı, geliştirme anahtarı kullanılıyor.");
@@ -172,7 +187,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		pencere.setTitle("Bilet Doğrula");
 		pencere.setHeaderText("Bilet Doğrulama");
 		pencere.getDialogPane().setContent(icerik);
-		pencere.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+		pencere.getDialogPane().getButtonTypes().add(KAPAT);
 		if (getScene() != null) {
 			pencere.initOwner(getScene().getWindow());
 			pencere.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
@@ -188,6 +203,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		Label detay = new Label();
 		detay.getStyleClass().add("dogrulama-detay");
 		detay.setWrapText(true);
+		detay.setMinHeight(Region.USE_PREF_SIZE);
 		kutu.getChildren().addAll(baslik, detay);
 
 		if (sonuc.durum == BiletDogrulama.GECERLI) {
@@ -452,10 +468,46 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		bilgiSatiri(bilgiler, 4, "Tarih / Saat", s.ekranTarihi() + "  " + s.saat);
 		bilgiSatiri(bilgiler, 5, "Sefer / Koltuk", s.seferNo + "  /  " + ekranNo(seciliKoltuk));
 		bilgiSatiri(bilgiler, 6, "Ücret", String.format(TR, "%,.2f ₺", s.fiyat));
-		bilgiSatiri(bilgiler, 7, "Doğrulama", BiletDogrulama.kodUret(s, bilet)); // MUAVİN BU KODLA BİLETİ DOĞRULAR
-		VBox kart = new VBox(6, new HBox(8, lblBilet, bosluk(), lblNo), lblGuzergah, new Separator(), bilgiler);
+
+		// KOÇAN: QR KOD VE DOĞRULAMA KODU. QR'IN İÇİNDE BİLET SAYFASININ LİNKİ VAR
+		String link = BiletLinki.linkUret(s, bilet);
+		String kod = BiletDogrulama.kodUret(s, bilet);
+		ImageView qr = new ImageView(QrUretici.fxResmi(link, 4));
+		qr.setFitWidth(118);
+		qr.setFitHeight(118);
+		qr.setSmooth(false); // KARELER KESKİN KALSIN
+		StackPane qrKutusu = new StackPane(qr);
+		qrKutusu.getStyleClass().add("qr-kutusu");
+		Label lblKodBaslik = new Label("DOĞRULAMA KODU");
+		lblKodBaslik.getStyleClass().add("bilet-etiket");
+		Label lblKod = new Label(kod);
+		lblKod.getStyleClass().add("bilet-kod");
+		Label lblKodAlt = new Label("QR'ı telefonla okutunca bilet sayfası açılır.");
+		lblKodAlt.getStyleClass().add("bilet-alan");
+		lblKodAlt.setWrapText(true);
+		VBox kodYazilari = new VBox(4, lblKodBaslik, lblKod, lblKodAlt);
+		kodYazilari.setAlignment(Pos.CENTER_LEFT);
+		HBox.setHgrow(kodYazilari, Priority.ALWAYS);
+		HBox kocan = new HBox(14, qrKutusu, kodYazilari);
+		kocan.setAlignment(Pos.CENTER_LEFT);
+
+		VBox kart = new VBox(6, new HBox(8, lblBilet, bosluk(), lblNo), lblGuzergah, new Separator(), bilgiler, new Separator(), kocan);
 		kart.getStyleClass().add("bilet-karti");
 		kart.setPadding(new Insets(14, 16, 14, 16));
+
+		// QR / LİNK BUTONLARI
+		Button kopyala = kucukButon("Linki Kopyala");
+		kopyala.setOnAction(e -> {
+			ClipboardContent icerik = new ClipboardContent();
+			icerik.putString(link);
+			Clipboard.getSystemClipboard().setContent(icerik);
+			veri.durum(bilet.getBiletNo() + " numaralı biletin linki panoya kopyalandı", false);
+		});
+		Button kaydet = kucukButon("QR'ı Kaydet");
+		kaydet.setOnAction(e -> qrKaydet(link, bilet.getBiletNo()));
+		Button ac = kucukButon("Sayfada Aç");
+		ac.setOnAction(e -> tarayicidaAc(link));
+		HBox qrButonlari = new HBox(8, kopyala, kaydet, ac);
 
 		// YOLCU GÜNCELLEME
 		txtYeniAd.setText(y.getAd());
@@ -502,7 +554,7 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		HBox.setHgrow(iptal, Priority.ALWAYS);
 
 		Label guncelleBaslik = etiket("Yolcu bilgileri (TC değiştirilemez)");
-		sagPanel.getChildren().addAll(kart, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
+		sagPanel.getChildren().addAll(kart, qrButonlari, guncelleBaslik, ikili("Ad", txtYeniAd, "Soyad", txtYeniSoyad),
 				ikili("Telefon", txtYeniTelefon, null, null), ikili("E-posta", txtYeniEmail, null, null), guncelle, lblHata,
 				new HBox(10, degistir, iptal));
 	}
@@ -591,6 +643,41 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		return t;
 	}
 
+	private void qrKaydet(String link, String biletNo) {
+		FileChooser secici = new FileChooser();
+		secici.setTitle("QR kodu kaydet");
+		secici.setInitialFileName(biletNo + "_qr.png");
+		secici.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG resmi", "*.png"));
+		File dosya = secici.showSaveDialog(getScene() == null ? null : getScene().getWindow());
+		if (dosya == null) {
+			return; // KULLANICI VAZGEÇTİ
+		}
+		try {
+			QrUretici.pngKaydet(link, 10, dosya);
+			veri.durum("QR kod kaydedildi: " + dosya.getName(), false);
+		} catch (IOException ex) {
+			veri.durum("QR kod kaydedilemedi: " + ex.getMessage(), true);
+		}
+	}
+
+	private void tarayicidaAc(String link) { // VARSAYILAN TARAYICIDA BİLET SAYFASINI AÇAR
+		new Thread(() -> { // JAVAFX EKRANI DONMASIN DİYE AYRI İŞ PARÇACIĞINDA
+			try {
+				java.awt.Desktop.getDesktop().browse(new URI(link));
+			} catch (Exception ex) {
+				Platform.runLater(() -> veri.durum("Tarayıcı açılamadı: " + ex.getMessage(), true));
+			}
+		}).start();
+	}
+
+	private static Button kucukButon(String metin) {
+		Button b = new Button(metin);
+		b.getStyleClass().addAll("ikincil", "kucuk-buton");
+		b.setMaxWidth(Double.MAX_VALUE);
+		HBox.setHgrow(b, Priority.ALWAYS);
+		return b;
+	}
+
 	private static Label etiket(String metin) {
 		Label l = new Label(metin);
 		l.getStyleClass().add("alan-etiket");
@@ -657,15 +744,19 @@ public class BiletEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
 		return c;
 	}
 
+	private static final ButtonType EVET = new ButtonType("Evet", ButtonBar.ButtonData.OK_DONE); // JAVAFX'İN HAZIR BUTONLARI İNGİLİZCE ("OK")
+	private static final ButtonType VAZGEC = new ButtonType("Vazgeç", ButtonBar.ButtonData.CANCEL_CLOSE);
+	private static final ButtonType KAPAT = new ButtonType("Kapat", ButtonBar.ButtonData.CANCEL_CLOSE);
+
 	private boolean onay(String baslik, String metin) {
-		Alert a = new Alert(Alert.AlertType.CONFIRMATION, metin, ButtonType.OK, ButtonType.CANCEL);
+		Alert a = new Alert(Alert.AlertType.CONFIRMATION, metin, EVET, VAZGEC);
 		a.setTitle("Onay");
 		a.setHeaderText(baslik);
 		if (getScene() != null) {
 			a.initOwner(getScene().getWindow());
 			a.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
 		}
-		return a.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+		return a.showAndWait().orElse(VAZGEC) == EVET;
 	}
 
 	// ---------------- ÖNİZLEME ----------------
