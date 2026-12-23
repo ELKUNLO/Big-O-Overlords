@@ -4,6 +4,8 @@
 
 Bir otobüs firmasının seferlerini ve bilet satışlarını yöneten, **JavaFX arayüzlü** bir Java uygulamasıdır. Kullanıcı seferleri listeleyebilir, yeni sefer ekleyip güncelleyebilir ve silebilir; otobüs krokisi üzerinden boş bir koltuğa bilet satabilir, bileti iptal edebilir, yolcu bilgilerini güncelleyebilir veya bileti başka bir koltuğa taşıyabilir. Seferler fiyata, kalkış saatine, tarihe veya doluluğa göre artan/azalan sıralanabilir; bilet numarası veya yolcu adına göre arama, güzergaha göre sefer sorgulama yapılabilir. Genel bakış ekranı satış ve doluluk özetini gösterir.
 
+Satılan her bilet, yolcunun **e-posta adresine QR kodlu olarak gönderilir**. QR kod telefonla okutulduğunda gerçek bir otobüs bileti görünümündeki bilet sayfası açılır; biletin gerçek olup olmadığı programdaki **Bilet Doğrula** penceresinden doğrulama koduyla kontrol edilebilir.
+
 Program açılırken veri dosyasındaki **tüm veriler** veri yapılarına (bağlı liste + koltuk dizileri) yüklenir. Her işlem veri yapısı üzerinde yapılır ve ardından veri yapısının tamamı dosyaya **baştan** yazılır.
 
 ## Kullanılan Teknolojiler
@@ -12,6 +14,9 @@ Program açılırken veri dosyasındaki **tüm veriler** veri yapılarına (bağ
 |---|---|
 | Dil | Java 25 |
 | Arayüz | JavaFX 25 (OpenJFX SDK), görünüm `tema.css` ile |
+| QR kod | ZXing core 3.5.3 (`lib/zxing-core-3.5.3.jar`) |
+| E-posta | Jakarta Mail 2.0.3 (Eclipse Angus), Gmail SMTP |
+| Bilet sayfası | GitHub Pages (`docs/bilet/index.html`) |
 | Veri saklama | Projeye özel `.bus` uzantılı metin dosyası (`sistem_verileri.bus`) |
 | IDE | NetBeans, Eclipse, VS Code, IntelliJ IDEA |
 | Sürüm kontrolü | Git & GitHub |
@@ -37,6 +42,9 @@ Program açılırken veri dosyasındaki **tüm veriler** veri yapılarına (bağ
 - [x] Bilet kesme, iptal, yolcu güncelleme (`yolcuGuncelle`), koltuk değiştirme (`koltukDegistir`), doluluk oranı
 - [x] Kontroller: yolcu doğrulaması (`Yolcu.hataBul`), aynı TC aynı seferde ikinci koltuğu alamaz
 - [x] **Arayüz:** Bilet İşlemleri ekranı (`BiletEkrani`) — otobüs şeklinde koltuk krokisi, bilet kartı
+- [x] Yolcu e-posta adresi ve doğrulaması (`Yolcu.emailGecerliMi`)
+- [x] QR kodlu bilet (`QrUretici`, `BiletLinki`), bilet doğrulama kodu (`BiletDogrulama`), bilet sayfası (`docs/bilet/index.html`)
+- [x] Biletin QR koduyla birlikte yolcuya e-postayla gönderilmesi (`EpostaGonderici`, `AyarDosyasi`)
 
 ### 3. Öğrenci — Sıralama, Arama ve Dokümantasyon
 - [x] Seferleri fiyata, kalkış saatine, tarih+saate veya doluluğa göre artan/azalan sıralama (Selection Sort)
@@ -64,17 +72,36 @@ Program açılırken veri dosyasındaki **tüm veriler** veri yapılarına (bağ
 
 ```
 SEFER;seferNo;kalkis;varis;tarih;saat;fiyat;koltukSayisi
-BILET;biletNo;koltukNo;tcNo;ad;soyad;telefon      <- üstündeki son SEFER satırına aittir
+BILET;biletNo;koltukNo;tcNo;ad;soyad;telefon;email      <- üstündeki son SEFER satırına aittir
 ```
 
 Örnek:
 
 ```
 SEFER;421;Malatya;İstanbul;12/3/2027;14:00;2000.0;46
-BILET;B1;0;11122233344;Ahmet;Yılmaz;5551234567
+BILET;B1;0;11122233344;Ahmet;Yılmaz;5551234567;ahmet.yilmaz@ornek.com
 ```
 
+E-posta alanı sonradan eklendiği için e-postasız (7 alanlı) eski satırlar da okunur.
+
 Koltuk numaraları dosyada 0'dan başlar (dizi indeksi), ekranda 1'den gösterilir. Veri dosyası yoksa program `ornek_veriler.bus` içindeki örnek verilerle açılır. `sistem_verileri.bus` herkesin kendi verisi olduğu için `.gitignore`'dadır.
+
+## E-posta, QR Kod ve Bilet Doğrulama
+
+```
+Bilet satılır ──> doğrulama kodu üretilir ──> bilet linki + QR kod ──> yolcuya e-posta
+                                                                          │
+           Bilet Doğrula penceresi <── bilet no + kod <── QR okutulur, bilet sayfası açılır
+```
+
+1. **Bilet satışı:** Yolcunun e-posta adresi zorunludur. Bilet koltuk dizisine yazılır ve dosya kaydedilir.
+2. **Doğrulama kodu (`BiletDogrulama`):** Bilet no, sefer no, tarih, saat, koltuk, TC ve gizli anahtar birleştirilip SHA-256 ile özetlenir. Özetin ilk 8 karakteri `XXXX-XXXX` biçiminde kod olarak kullanılır. Kod, karışabilecek karakterleri (`0/O`, `1/I`) içermez. Gizli anahtar bilinmeden geçerli kod üretilemez. Bilet başka koltuğa taşınırsa kod değişir, iptal edilen biletin kodu artık geçmez.
+3. **Bilet linki ve QR (`BiletLinki`, `QrUretici`):** Bilet sayfasının adresine bilet bilgileri parametre olarak eklenir ve ZXing ile QR koda çevrilir. **TC ve telefon linkte yer almaz**, yolcu adı kısaltılır (`Ahmet Y.`).
+4. **Bilet sayfası (`docs/bilet/index.html`):** GitHub Pages üzerinde çalışan tek sayfalık bilet görünümü. Sunucu veya veritabanı kullanmaz, bilgileri linkten okur ve yalnızca metin olarak yazar.
+5. **E-posta (`EpostaGonderici`):** Bilet bilgileri, QR kod (resim olarak mailin içinde) ve bilet sayfası butonu içeren HTML e-posta Gmail SMTP ile gönderilir. Gönderim arka planda yapılır, arayüz donmaz. Bilet kartındaki **Bileti E-postayla Gönder** butonuyla tekrar gönderilebilir.
+6. **Doğrulama:** Programdaki **Bilet Doğrula** penceresine bilet no ve kod (veya QR'dan okunan link) girilir. Sonuç: *geçerli*, *kod tutmuyor* veya *bilet yok/iptal*.
+
+**Güvenlik:** Gmail uygulama şifresi ve gizli anahtar koda yazılmaz. `eposta.properties` ve `bilet_ayarlari.properties` dosyaları `.gitignore`'dadır; depoda yalnızca şifresiz `.ornek` dosyaları bulunur.
 
 ## Sınıf Diyagramı (UML)
 
@@ -112,9 +139,12 @@ classDiagram
         -String ad
         -String soyad
         -String telefon
+        -String email
         +dosyaSatiri() String
         +satirdanOlustur(String satir)$ Yolcu
-        +hataBul(tcNo, ad, soyad, telefon)$ String
+        +hataBul(tcNo, ad, soyad, telefon, email)$ String
+        +emailGecerliMi(String email)$ boolean
+        +kisaAd() String
     }
 
     class Bilet {
@@ -129,7 +159,7 @@ classDiagram
     class BiletYoneticisi {
         +biletKes(Sefer sefer, Bilet bilet) boolean
         +biletIptal(Sefer sefer, int koltukNo) boolean
-        +yolcuGuncelle(sefer, koltukNo, ad, soyad, telefon) boolean
+        +yolcuGuncelle(sefer, koltukNo, ad, soyad, telefon, email) boolean
         +koltukDegistir(sefer, eskiKoltukNo, yeniKoltukNo) boolean
         +doluKoltukSayisi(Sefer sefer) int
         +dolulukOrani(Sefer sefer) double
@@ -154,6 +184,32 @@ classDiagram
         +dinleyiciEkle(Dinleyici d) void
     }
 
+    class BiletDogrulama {
+        +kodUret(Sefer sefer, Bilet bilet)$ String
+        +dogrula(SeferListesi liste, String biletNo, String kod)$ Sonuc
+    }
+
+    class BiletLinki {
+        +linkUret(Sefer sefer, Bilet bilet)$ String
+        +linktenBiletNoVeKod(String metin)$ String[]
+    }
+
+    class QrUretici {
+        +fxResmi(String metin, int olcek)$ WritableImage
+        +png(String metin, int olcek)$ byte[]
+        +pngKaydet(String metin, int olcek, File dosya)$ void
+    }
+
+    class EpostaGonderici {
+        +ayarlardanOlustur()$ EpostaGonderici
+        +hazirla(Sefer s, Bilet b)$ Mesaj
+        +gonder(Mesaj m) void
+    }
+
+    class AyarDosyasi {
+        +oku(String dosyaAdi)$ Properties
+    }
+
     class Uygulama {
         +start(Stage sahne) void
     }
@@ -172,6 +228,14 @@ classDiagram
     Uygulama --> BiletEkrani
     Uygulama --> AramaEkrani
     Uygulama --> OzetEkrani
+    BiletEkrani ..> BiletDogrulama
+    BiletEkrani ..> QrUretici
+    BiletEkrani ..> EpostaGonderici
+    BiletLinki ..> BiletDogrulama
+    EpostaGonderici ..> BiletLinki
+    EpostaGonderici ..> QrUretici
+    EpostaGonderici ..> AyarDosyasi
+    BiletDogrulama ..> AyarDosyasi
 ```
 
 ## Kurulum ve Çalıştırma
@@ -184,15 +248,20 @@ JavaFX, JDK 11'den beri JDK'nın içinde gelmez; **OpenJFX SDK 25** ayrıca indi
    - **Eclipse:** *Project → Properties → Java Build Path → Libraries → Classpath → Add External JARs* ile `lib` içindeki tüm `.jar` dosyaları eklenir.
    - **VS Code:** *Java Projects → Referenced Libraries → +* ile `lib` içindeki tüm `.jar` dosyaları eklenir.
    - **IntelliJ IDEA:** *File → Project Structure → Libraries → + → Java* ile `lib` klasörü eklenir; `OtobusRezervasyon/src` klasörü *Sources* olarak işaretli olmalıdır.
-3. Çalıştırılacak sınıf: **`otobusrezervasyon.Main`** (konsol menüsü için `--konsol` parametresi).
+3. **QR ve e-posta kütüphaneleri** depoda `OtobusRezervasyon/lib/` klasöründedir, ayrıca indirilmez: `zxing-core-3.5.3.jar`, `jakarta.mail-2.0.3.jar`, `jakarta.activation-api-2.1.3.jar`, `angus-activation-2.0.2.jar`.
+   - **NetBeans:** proje ayarında tanımlıdır, bir şey yapmaya gerek yoktur.
+   - **Eclipse / VS Code / IntelliJ IDEA:** JavaFX jarlarını eklerken kullanılan yerden bu 4 jar da eklenir.
+4. **E-posta ayarı (isteğe bağlı):** Depo kök klasöründeki `eposta.properties.ornek` dosyası `eposta.properties` adıyla kopyalanır ve Gmail adresi ile **uygulama şifresi** yazılır (Google Hesabı → Güvenlik → 2 Adımlı Doğrulama açılır → Uygulama şifreleri). Bu dosya yoksa program çalışır, yalnızca e-posta gönderilmez.
+5. **Doğrulama anahtarı (isteğe bağlı):** `bilet_ayarlari.properties.ornek` dosyası `bilet_ayarlari.properties` adıyla kopyalanıp `gizli.anahtar` değeri yazılır. Yoksa geliştirme anahtarı kullanılır. Ekipteki herkes **aynı** anahtarı kullanmalıdır, aksi halde birinin ürettiği kod diğerinde geçmez.
+6. Çalıştırılacak sınıf: **`otobusrezervasyon.Main`** (konsol menüsü için `--konsol` parametresi).
 
 Komut satırından (proje klasöründe):
 
 ```bash
-javac -encoding UTF-8 -cp "C:\javafx\javafx-sdk-25.0.4\lib\*" -d out OtobusRezervasyon\src\otobusrezervasyon\*.java
+javac -encoding UTF-8 -cp "C:\javafx\javafx-sdk-25.0.4\lib\*;OtobusRezervasyon\lib\*" -d out OtobusRezervasyon\src\otobusrezervasyon\*.java
 copy OtobusRezervasyon\src\otobusrezervasyon\*.css out\otobusrezervasyon\
 copy OtobusRezervasyon\src\otobusrezervasyon\*.bus out\otobusrezervasyon\
-java -cp "out;C:\javafx\javafx-sdk-25.0.4\lib\*" otobusrezervasyon.Main
+java -cp "out;C:\javafx\javafx-sdk-25.0.4\lib\*;OtobusRezervasyon\lib\*" otobusrezervasyon.Main
 ```
 
-Her sınıfın kendi `main` metodunda testleri vardır (`SeferListesi`, `BiletYoneticisi`, `SiralamaArama`, `DosyaYoneticisi`). Ekran sınıfları (`SeferEkrani`, `BiletEkrani`, `AramaEkrani`) da tek başına çalıştırılıp önizlenebilir.
+Her sınıfın kendi `main` metodunda testleri vardır (`SeferListesi`, `BiletYoneticisi`, `SiralamaArama`, `DosyaYoneticisi`, `BiletDogrulama`). Ekran sınıfları (`SeferEkrani`, `BiletEkrani`, `AramaEkrani`) da tek başına çalıştırılıp önizlenebilir.
