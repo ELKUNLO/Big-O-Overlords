@@ -102,8 +102,8 @@ public class Yolcu {
 		return true;
 	}
 
-	public static boolean isimGecerliMi(String isim) { // BOŞ OLAMAZ, SADECE HARF VE BOŞLUK (TÜRKÇE HARFLER DAHİL, ÖRN. "Ayşe Nur")
-		if (isim == null || isim.trim().isEmpty()) {
+	public static boolean isimGecerliMi(String isim) { // 2-30 KARAKTER, SADECE HARF VE BOŞLUK (TÜRKÇE HARFLER DAHİL, ÖRN. "Ayşe Nur")
+		if (isim == null || isim.trim().length() < 2 || isim.trim().length() > 30) { // TEK HARF VEYA ÇOK UZUN İSİM KABUL EDİLMEZ
 			return false;
 		}
 		for (int i = 0; i < isim.length(); i++) {
@@ -136,10 +136,10 @@ public class Yolcu {
 			return "TC No 11 haneli olmalı, sadece rakam içermeli ve 0 ile başlamamalı.";
 		}
 		if (!isimGecerliMi(ad)) {
-			return "Ad boş olamaz ve sadece harf içermeli.";
+			return "Ad 2-30 harf olmalı, rakam ve işaret içeremez.";
 		}
 		if (!isimGecerliMi(soyad)) {
-			return "Soyad boş olamaz ve sadece harf içermeli.";
+			return "Soyad 2-30 harf olmalı, rakam ve işaret içeremez.";
 		}
 		if (!telefonGecerliMi(telefon)) {
 			return "Telefon 5XXXXXXXXX biçiminde 10 haneli olmalı (başında 0 olabilir).";

@@ -7,6 +7,7 @@ import java.time.format.ResolverStyle;
 public class Sefer {
 
     public static final int EN_FAZLA_KOLTUK = 60;   // bir otobuste olabilecek en fazla koltuk (giris kontrolu icin)
+    public static final double EN_YUKSEK_FIYAT = 100000;   // bilet fiyati icin ust sinir (yanlislikla fazla sifir yazilmasin)
 
     int seferNo;
     String kalkis;
@@ -64,6 +65,31 @@ public class Sefer {
         return saat != null && saat.trim().matches("([01]?\\d|2[0-3]):[0-5]\\d");
     }
 
+    public static boolean yerAdiGecerliMi(String yer) {   // 2-30 karakter, sadece harf ve bosluk ("123", "Ank4ra", "!!!" gecersiz)
+        if (yer == null) {
+            return false;
+        }
+        String y = yer.trim();
+        if (y.length() < 2 || y.length() > 30) {
+            return false;
+        }
+        for (int i = 0; i < y.length(); i++) {
+            char c = y.charAt(i);
+            if (!Character.isLetter(c) && c != ' ') {   // rakam, ';' ve diger isaretler reddedilir
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean gecmisTarihMi(String tarih) {   // bugunden onceki bir gun mu? (yeni sefer eklerken kullanilir)
+        if (!tarihGecerliMi(tarih)) {
+            return false;
+        }
+        LocalDate gun = LocalDate.parse(tarih.trim(), DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT));
+        return gun.isBefore(LocalDate.now());
+    }
+
     // tum alanlari kontrol eder: hata yoksa null, varsa ilk hatanin aciklamasi
     public static String hataBul(int seferNo, String kalkis, String varis, String tarih, String saat, double fiyat, int koltukSayisi) {
         if (seferNo <= 0) {
@@ -72,8 +98,8 @@ public class Sefer {
         if (kalkis == null || kalkis.trim().isEmpty() || varis == null || varis.trim().isEmpty()) {
             return "Kalkis ve varis yeri bos olamaz.";
         }
-        if (kalkis.contains(";") || varis.contains(";")) {
-            return "Kalkis ve varis yerinde ';' karakteri kullanilamaz (dosya bicimini bozar).";
+        if (!yerAdiGecerliMi(kalkis) || !yerAdiGecerliMi(varis)) {
+            return "Kalkis ve varis yeri 2-30 harf olmali, rakam ve isaret iceremez (orn. Malatya).";
         }
         if (kalkis.trim().equalsIgnoreCase(varis.trim())) {
             return "Kalkis ve varis yeri ayni olamaz.";
@@ -84,8 +110,8 @@ public class Sefer {
         if (!saatGecerliMi(saat)) {
             return "Saat ss:dd biciminde olmali (orn. 14:00).";
         }
-        if (fiyat <= 0) {
-            return "Fiyat 0'dan buyuk olmali.";
+        if (Double.isNaN(fiyat) || fiyat <= 0 || fiyat > EN_YUKSEK_FIYAT) {   // NaN: "NaN" yazilirsa parseDouble kabul ediyor
+            return "Fiyat 0 ile " + (int) EN_YUKSEK_FIYAT + " TL arasinda olmali.";
         }
         if (koltukSayisi <= 0 || koltukSayisi > EN_FAZLA_KOLTUK) {
             return "Koltuk sayisi 1 ile " + EN_FAZLA_KOLTUK + " arasinda olmali.";

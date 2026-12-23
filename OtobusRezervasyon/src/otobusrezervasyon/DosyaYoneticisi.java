@@ -215,13 +215,13 @@ public class DosyaYoneticisi {
 
         System.out.println("-----BOZUK SATIRLAR------");
         Files.writeString(new File("test_verileri.bus").toPath(), String.join("\n",
-                "SEFER;500;A;B;1/1/2027;10:00;100.0;10",
+                "SEFER;500;Van;Rize;1/1/2027;10:00;100.0;10",
                 "BILET;B900;3;11122233344;Ali;Veli;5550000000",
                 "BILET;B901;3;22233344455;Ayse;Kaya;5551112222",      // ayni koltuk: atlanmali
                 "BILET;B902;99;33344455566;Can;Ak;5552223333",        // koltuk sayisi disinda: atlanmali
-                "SEFER;501;A;B;31/2/2027;10:00;100.0;10",             // gecersiz tarih: atlanmali
+                "SEFER;501;Van;Rize;31/2/2027;10:00;100.0;10",             // gecersiz tarih: atlanmali
                 "BILET;B903;1;44455566677;Ece;Su;5553334444",          // sefer yok: atlanmali
-                "SEFER;502;C;D;2/2/2027;abc;100.0;10",                // gecersiz saat: atlanmali
+                "SEFER;502;Mus;Ordu;2/2/2027;abc;100.0;10",                // gecersiz saat: atlanmali
                 "rastgele bir satir"), StandardCharsets.UTF_8);
         dy.verileriYukle();
         System.out.println("atlanan satir sayisi: " + dy.getUyariSayisi());   // 6 bekleniyor

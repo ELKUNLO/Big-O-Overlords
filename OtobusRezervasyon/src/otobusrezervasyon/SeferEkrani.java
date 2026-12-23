@@ -394,6 +394,11 @@ public class SeferEkrani extends BorderPane implements VeriMerkezi.Dinleyici {
             hataGoster(hata);
             return;
         }
+        // gecmis tarih sadece YENI seferde veya tarihi DEGISTIRILEN seferde reddedilir (eski kayitlar yine duzenlenebilir)
+        if (Sefer.gecmisTarihMi(tarih) && (duzenlenen == null || !tarih.equals(duzenlenen.tarih))) {
+            hataGoster("Geçmiş bir tarihe sefer eklenemez. Bugün veya sonraki bir gün seçin.");
+            return;
+        }
 
         SeferListesi liste = veri.getListe();
         if (duzenlenen == null) {

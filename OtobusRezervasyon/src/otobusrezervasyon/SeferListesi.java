@@ -218,6 +218,11 @@ public class SeferListesi {
         System.out.println(Sefer.hataBul(430, "Van", "Ankara", "31/2/2027", "10:00", 500, 40));   // gecersiz tarih hatasi
         System.out.println(Sefer.hataBul(430, "Van", "Ankara", "1/1/2027", "25:00", 500, 40));   // gecersiz saat hatasi
         System.out.println(Sefer.hataBul(430, "Van", "Ankara", "1/1/2027", "9:15", 500, 40));   // null (hata yok)
+        System.out.println(Sefer.hataBul(430, "123", "Ankara", "1/1/2027", "10:00", 500, 40));   // sehir yerine rakam hatasi
+        System.out.println(Sefer.hataBul(430, "Ank4ra", "Van", "1/1/2027", "10:00", 500, 40));   // sehirde rakam hatasi
+        System.out.println(Sefer.hataBul(430, "Van", "Ankara", "1/1/2027", "10:00", Double.NaN, 40));   // fiyat NaN hatasi
+        System.out.println(Sefer.hataBul(430, "Van", "Ankara", "1/1/2027", "10:00", 1500000, 40));   // fiyat ust sinir hatasi
+        System.out.println("12/3/2020 gecmis mi: " + Sefer.gecmisTarihMi("12/3/2020") + ", 12/3/2099 gecmis mi: " + Sefer.gecmisTarihMi("12/3/2099"));   // true, false
         try {
             new Sefer(430, "Van", "Ankara", "1/1/2027", "10:00", 500, 0);   // 0 koltuk: sefer olusmamali
         } catch (IllegalArgumentException e) {

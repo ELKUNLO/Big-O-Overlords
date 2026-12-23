@@ -255,6 +255,8 @@ public class BiletYoneticisi {
 		System.out.println("İsim \"Ayşe Nur\": " + Yolcu.isimGecerliMi("Ayşe Nur")); // true (TÜRKÇE HARF VE BOŞLUK OLUR)
 		System.out.println("İsim \"Ali2\": " + Yolcu.isimGecerliMi("Ali2")); // false
 		System.out.println("İsim \"Ali;Veli\": " + Yolcu.isimGecerliMi("Ali;Veli")); // false (';' DOSYA BİÇİMİNİ BOZAR)
+		System.out.println("İsim \"A\" (tek harf): " + Yolcu.isimGecerliMi("A")); // false (EN AZ 2 HARF)
+		System.out.println("İsim 31 harf: " + Yolcu.isimGecerliMi("Abcdefghijklmnopqrstuvwxyzabcde")); // false (EN FAZLA 30 HARF)
 		System.out.println("Telefon 5551234567: " + Yolcu.telefonGecerliMi("5551234567")); // true
 		System.out.println("Telefon 05551234567: " + Yolcu.telefonGecerliMi("05551234567")); // true
 		System.out.println("Telefon 4551234567 (5 ile başlamıyor): " + Yolcu.telefonGecerliMi("4551234567")); // false
